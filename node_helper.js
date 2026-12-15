@@ -177,11 +177,17 @@ function isGuestStats(value) {
         isGuestPeriodStats(value.currentYear) &&
         isGuestPeriodStats(value.allTime));
 }
+/** Type guard for {@link LiveGuestStats}. */
+function isLiveGuestStats(value) {
+    if (!isRecord$1(value))
+        return false;
+    return isIsoDate(value.stayStartDate) && isIsoDate(value.stayEndDate) && isGuestStats(value);
+}
 function isCurrentReservation(value) {
     return (isRecord$1(value) &&
         isIsoDate(value.startDate) &&
         isIsoDate(value.endDate) &&
-        isArrayOf(value.guests, isGuestStats) &&
+        isArrayOf(value.guests, isLiveGuestStats) &&
         isNumber(value.remainingNights) &&
         isNumber(value.reservationOrderInYear));
 }
@@ -189,7 +195,7 @@ function isNextReservation(value) {
     return (isRecord$1(value) &&
         isIsoDate(value.startDate) &&
         isIsoDate(value.endDate) &&
-        isArrayOf(value.guests, isGuestStats) &&
+        isArrayOf(value.guests, isLiveGuestStats) &&
         isNumber(value.daysUntil) &&
         isNumber(value.reservationOrderInYear));
 }

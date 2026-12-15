@@ -1,6 +1,6 @@
 import * as Log from 'logger'
 import { GuestProfileStats } from '../types/GuestProfileStats'
-import { GuestStats, LiveStats } from '../types/LiveStats'
+import { LiveStats } from '../types/LiveStats'
 import { fetchAvatar } from './fetchAvatar'
 import { FetchLiveStatsOptions } from './fetchLiveStats'
 
@@ -33,11 +33,11 @@ async function dataUriFor(url: string, options: FetchLiveStatsOptions, fetchFn: 
  * Returns the guests with `avatarUrl` replaced by a `data:` url of the image, which the backend only serves with the
  * API key. A guest whose avatar cannot be loaded gets `null`, so the frontend shows the initials.
  */
-export async function resolveAvatars(
-  guests: readonly GuestStats[],
+export async function resolveAvatars<T extends { avatarUrl?: string | null }>(
+  guests: readonly T[],
   options: FetchLiveStatsOptions,
   fetchFn: typeof fetch = fetch
-): Promise<GuestStats[]> {
+): Promise<T[]> {
   return Promise.all(
     guests.map(async (guest) => {
       if (!guest.avatarUrl) return guest

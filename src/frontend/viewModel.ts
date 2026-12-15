@@ -1,5 +1,5 @@
 import { Config, Display, normaliseApiBaseUrl } from '../types/Config'
-import { FunFact, GuestStats, LiveStats } from '../types/LiveStats'
+import { FunFact, LiveGuestStats, LiveStats } from '../types/LiveStats'
 import { FactView, toFactView } from './factView'
 import { initials } from './initials'
 import { clampIndex, rotatingGuestFacts } from './rotation'
@@ -103,7 +103,7 @@ function factAt(facts: readonly FunFact[], index: number): FactView | null {
   return fact ? toFactView(fact) : null
 }
 
-function toGuestView(guest: GuestStats, apiBaseUrl: string | undefined): GuestView {
+function toGuestView(guest: LiveGuestStats, apiBaseUrl: string | undefined): GuestView {
   return {
     guestId: guest.guestId,
     firstName: guest.firstName,
