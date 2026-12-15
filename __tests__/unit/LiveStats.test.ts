@@ -7,7 +7,6 @@ import notOccupiedNoNext from '../fixtures/not-occupied-no-next.json'
 import guestWithoutAvatar from '../fixtures/guest-without-avatar.json'
 
 /** Untyped JSON the tests break on purpose; the guard under test must cope with anything. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any
 
 // Typing the fixtures with LiveStats makes a contract change break compilation.
