@@ -50,6 +50,8 @@ export default defineConfig(
   {
     files: ['__tests__/unit/**/*.ts', 'vitest.config.mts'],
     languageOptions: { globals: { ...globals.node, Module: 'writable', Log: 'writable' } },
+    // Tests deliberately corrupt typed fixtures, so they need untyped JSON.
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
   prettier
 )
