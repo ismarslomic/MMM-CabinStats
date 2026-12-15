@@ -186,7 +186,7 @@ test.describe('MMM-CabinStats', () => {
       const dialog = guestDialog(page, 'Anna Testesen')
       await expect(dialog).toBeVisible()
       await expect(dialog.getByRole('heading', { level: 2, name: /Anna Testesen$/ })).toBeVisible()
-      await expect(dialog.getByText('Hyttehistorikk · 2020–2026')).toBeVisible()
+      await expect(dialog.getByText('Hyttehistorikk · 2019–2026')).toBeVisible()
 
       await dialog.getByRole('button', { name: 'Lukk' }).click()
       await expect(dialog).toHaveCount(0)
@@ -207,12 +207,21 @@ test.describe('MMM-CabinStats', () => {
 
       const dialog = guestDialog(page, 'Anna Testesen')
       await expect(dialog.getByText('125', { exact: true })).toBeVisible()
-      await expect(dialog.getByText('hyttebesøk de siste 7 årene')).toBeVisible()
+      await expect(dialog.getByText('hyttebesøk de siste 8 årene')).toBeVisible()
 
       const heatmap = dialog.getByRole('table', { name: 'Besøk fordelt på måneder' })
-      await expect(heatmap.getByRole('rowheader')).toHaveText(['2020', '2021', '2022', '2023', '2024', '2025', '2026'])
+      await expect(heatmap.getByRole('rowheader')).toHaveText([
+        '2019',
+        '2020',
+        '2021',
+        '2022',
+        '2023',
+        '2024',
+        '2025',
+        '2026',
+      ])
       await expect(heatmap.getByRole('columnheader')).toHaveCount(12)
-      await expect(heatmap.getByRole('cell', { name: 'Jan 2020: ingen data' })).toBeVisible()
+      await expect(heatmap.getByRole('cell', { name: 'Jan 2019: ingen data' })).toBeVisible()
       await expect(heatmap.getByRole('cell', { name: 'Okt 2026: 1 besøk' })).toBeVisible()
       await expect(heatmap.getByRole('cell', { name: 'Nov 2026: planlagt besøk' })).toBeVisible()
       await expect(heatmap.getByRole('cell', { name: 'Des 2026: ikke kommet ennå' })).toBeVisible()
@@ -222,9 +231,9 @@ test.describe('MMM-CabinStats', () => {
       await guestButton(occupiedMixed(page), 'Anna').click()
 
       const dialog = guestDialog(page, 'Anna Testesen')
-      await expect(tile(dialog, 'Besøk per år')).toContainText('17,9')
+      await expect(tile(dialog, 'Besøk per år')).toContainText('15,6')
       await expect(tile(dialog, 'Flest på én måned')).toBeVisible()
-      await expect(tile(dialog, 'År med besøk')).toContainText('7 av 7')
+      await expect(tile(dialog, 'År med besøk')).toContainText('7 av 8')
       await expect(tile(dialog, 'Netter på hytta')).toBeVisible()
       await expect(tile(dialog, 'Dager på hytta')).toBeVisible()
       await expect(dialog.getByRole('heading', { level: 2, name: '#1 Anna Testesen' })).toBeVisible()
@@ -236,7 +245,7 @@ test.describe('MMM-CabinStats', () => {
 
       const dialog = guestDialog(page, 'Dora Eksempel')
       await expect(dialog.getByRole('heading', { level: 2, name: '#9 Dora Eksempel' })).toBeVisible()
-      await expect(tile(dialog, 'År med besøk')).toContainText('av 7')
+      await expect(tile(dialog, 'År med besøk')).toContainText('av 8')
     })
 
     test('rotates the fun facts', async ({ page }) => {
@@ -310,7 +319,7 @@ test.describe('MMM-CabinStats', () => {
 
       await request.post(`${mockBackend}/flaky/control/up`)
       await dialog.getByRole('button', { name: 'Prøv igjen' }).click()
-      await expect(dialog.getByText('hyttebesøk de siste 7 årene')).toBeVisible()
+      await expect(dialog.getByText('hyttebesøk de siste 8 årene')).toBeVisible()
     })
   })
 })

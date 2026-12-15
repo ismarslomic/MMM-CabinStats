@@ -112,8 +112,8 @@ The view shows the guest's avatar and name, with the rank by visits in front of 
 for a guest, among all guests for family), then the guest's fun facts one at a time every `guestViewFactInterval`, and
 below them:
 
-- the number of visits since 2020 and a heatmap of visits per month (one row per year, colour from 0 to 4+ visits).
-  Future months and months before the data starts (before September 2020) are dashed, and a dot marks a month with a
+- the number of visits since December 2019 and a heatmap of visits per month (one row per year, colour from 0 to 4+ visits).
+  Future months and months before the data starts (before December 2019) are dashed, and a dot marks a month with a
   planned visit. A visit counts in the month it starts, upcoming visits are not counted;
 - tiles with visits per year, most visits in one month, years with visits, days and nights at the cabin, nights in the
   longest stay and visits this year;

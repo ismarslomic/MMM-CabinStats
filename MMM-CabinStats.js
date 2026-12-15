@@ -521,10 +521,10 @@
         };
     }
 
-    /** First year of the heatmap. The backend data starts in September 2020, so every guest gets the same grid. */
-    const heatmapStartYear = 2020;
+    /** First year of the heatmap. The backend data starts in December 2019, so every guest gets the same grid. */
+    const heatmapStartYear = 2019;
     /** First month with data in {@link heatmapStartYear}. Earlier months are shown as "no data". */
-    const dataStartMonth = 9;
+    const dataStartMonth = 12;
     /** The year and month (1 to 12) of a date, in the local time zone of the mirror. */
     function yearMonthOf(date) {
         return { year: date.getFullYear(), month: date.getMonth() + 1 };
@@ -573,7 +573,7 @@
     function formatDecimal(value) {
         return value.toFixed(1).replace('.', ',');
     }
-    /** `2020-10-29` as `okt. 2020`. `null` when the text is not a date. */
+    /** `2019-12-22` as `des. 2019`. `null` when the text is not a date. */
     function formatMonthYear(date) {
         const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date);
         const month = match ? monthNames[Number(match[2]) - 1] : undefined;
