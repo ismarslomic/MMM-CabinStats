@@ -9,28 +9,28 @@
           "guestId": "guest-1",
           "firstName": "Anna",
           "lastName": "Testesen",
-          "dropheight": 3682,
+          "dropHeight": 3682,
           "position": 1
         },
         {
           "guestId": "guest-2",
           "firstName": "Bjørn",
           "lastName": "Testesen",
-          "dropheight": 3682,
+          "dropHeight": 3682,
           "position": 1
         },
         {
           "guestId": "guest-3",
           "firstName": "Carl",
           "lastName": "Testesen",
-          "dropheight": 3682,
+          "dropHeight": 3682,
           "position": 1
         },
         {
           "guestId": "guest-4",
           "firstName": "Dora",
           "lastName": "Eksempel",
-          "dropheight": 1678,
+          "dropHeight": 1678,
           "position": 4
         }
       ]
@@ -42,14 +42,14 @@
           "guestId": "guest-1",
           "firstName": "Anna",
           "lastName": "Testesen",
-          "dropheight": 1543,
+          "dropHeight": 1543,
           "position": 1
         },
         {
           "guestId": "guest-2",
           "firstName": "Bjørn",
           "lastName": "Testesen",
-          "dropheight": 1523,
+          "dropHeight": 1523,
           "position": 2
         }
       ]
@@ -64,56 +64,56 @@
           "guestId": "guest-1",
           "firstName": "Anna",
           "lastName": "Testesen",
-          "dropheight": 5225,
+          "dropHeight": 5225,
           "position": 1,
           "skiDays": 2,
           "comparedToPreviousWeek": 2,
-          "avgDropheightPerSkiDay": 2613,
-          "maxDropheightInDay": {
+          "avgDropHeightPerSkiDay": 2613,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 3682
+            "dropHeight": 3682
           }
         },
         {
           "guestId": "guest-2",
           "firstName": "Bjørn",
           "lastName": "Testesen",
-          "dropheight": 5205,
+          "dropHeight": 5205,
           "position": 2,
           "skiDays": 2,
           "comparedToPreviousWeek": 2,
-          "avgDropheightPerSkiDay": 2603,
-          "maxDropheightInDay": {
+          "avgDropHeightPerSkiDay": 2603,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 3682
+            "dropHeight": 3682
           }
         },
         {
           "guestId": "guest-3",
           "firstName": "Carl",
           "lastName": "Testesen",
-          "dropheight": 3682,
+          "dropHeight": 3682,
           "position": 3,
           "skiDays": 1,
           "comparedToPreviousWeek": 1,
-          "avgDropheightPerSkiDay": 3682,
-          "maxDropheightInDay": {
+          "avgDropHeightPerSkiDay": 3682,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 3682
+            "dropHeight": 3682
           }
         },
         {
           "guestId": "guest-4",
           "firstName": "Dora",
           "lastName": "Eksempel",
-          "dropheight": 1678,
+          "dropHeight": 1678,
           "position": 4,
           "skiDays": 1,
           "comparedToPreviousWeek": 1,
-          "avgDropheightPerSkiDay": 1678,
-          "maxDropheightInDay": {
+          "avgDropHeightPerSkiDay": 1678,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 1678
+            "dropHeight": 1678
           }
         }
       ]
@@ -129,14 +129,25 @@
           "guestId": "guest-1",
           "firstName": "Anna",
           "lastName": "Testesen",
-          "dropheight": 5225,
-          "position": 1,
-          "skiDays": 2,
-          "comparedToPreviousSeason": -25,
-          "avgDropheightPerSkiDay": 2613,
-          "maxDropheightInDay": {
+          "dropHeight": {
+            "current": 5225,
+            "previous": 14225,
+            "diff": -9000
+          },
+          "position": {
+            "current": 1,
+            "previous": 2,
+            "diff": -1
+          },
+          "skiDays": {
+            "current": 2,
+            "previous": 27,
+            "diff": -25
+          },
+          "avgDropHeightPerSkiDay": 2613,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 3682
+            "dropHeight": 3682
           },
           "avgSkiDaysPerMonth": 2,
           "monthMostSkiDays": {
@@ -154,14 +165,25 @@
           "guestId": "guest-2",
           "firstName": "Bjørn",
           "lastName": "Testesen",
-          "dropheight": 5205,
-          "position": 2,
-          "skiDays": 2,
-          "comparedToPreviousSeason": -27,
-          "avgDropheightPerSkiDay": 2603,
-          "maxDropheightInDay": {
+          "dropHeight": {
+            "current": 5205,
+            "previous": 14205,
+            "diff": -9000
+          },
+          "position": {
+            "current": 2,
+            "previous": 3,
+            "diff": -1
+          },
+          "skiDays": {
+            "current": 2,
+            "previous": 29,
+            "diff": -27
+          },
+          "avgDropHeightPerSkiDay": 2603,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 3682
+            "dropHeight": 3682
           },
           "avgSkiDaysPerMonth": 2,
           "monthMostSkiDays": {
@@ -179,14 +201,25 @@
           "guestId": "guest-3",
           "firstName": "Carl",
           "lastName": "Testesen",
-          "dropheight": 3682,
-          "position": 3,
-          "skiDays": 1,
-          "comparedToPreviousSeason": -27,
-          "avgDropheightPerSkiDay": 3682,
-          "maxDropheightInDay": {
+          "dropHeight": {
+            "current": 3682,
+            "previous": 12682,
+            "diff": -9000
+          },
+          "position": {
+            "current": 3,
+            "previous": 4,
+            "diff": -1
+          },
+          "skiDays": {
+            "current": 1,
+            "previous": 28,
+            "diff": -27
+          },
+          "avgDropHeightPerSkiDay": 3682,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 3682
+            "dropHeight": 3682
           },
           "avgSkiDaysPerMonth": 1,
           "monthMostSkiDays": {
@@ -204,14 +237,25 @@
           "guestId": "guest-4",
           "firstName": "Dora",
           "lastName": "Eksempel",
-          "dropheight": 1678,
-          "position": 4,
-          "skiDays": 1,
-          "comparedToPreviousSeason": -19,
-          "avgDropheightPerSkiDay": 1678,
-          "maxDropheightInDay": {
+          "dropHeight": {
+            "current": 1678,
+            "previous": 10678,
+            "diff": -9000
+          },
+          "position": {
+            "current": 4,
+            "previous": 5,
+            "diff": -1
+          },
+          "skiDays": {
+            "current": 1,
+            "previous": 20,
+            "diff": -19
+          },
+          "avgDropHeightPerSkiDay": 1678,
+          "maxDropHeightInDay": {
             "date": "2026-12-05",
-            "dropheight": 1678
+            "dropHeight": 1678
           },
           "avgSkiDaysPerMonth": 1,
           "monthMostSkiDays": {

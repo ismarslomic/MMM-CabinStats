@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildSkiRidesView, formatDropheight } from '../../src/frontend/skiRides'
+import { buildSkiRidesView, formatDropHeight } from '../../src/frontend/skiRides'
 import { buildViewModel } from '../../src/frontend/viewModel'
 import { defaultConfig } from '../../src/types/Config'
 import { isSkiRideStats, SkiRideStats } from '../../src/types/SkiRideStats'
@@ -9,7 +9,7 @@ const stats = fixture as unknown as SkiRideStats
 const avatars = { 'guest-1': 'data:image/jpeg;base64,AQID' }
 const winter = new Date('2026-12-15T18:34:00')
 
-describe('formatDropheight', () => {
+describe('formatDropHeight', () => {
   test.each([
     [0, '0'],
     [950, '950'],
@@ -17,7 +17,7 @@ describe('formatDropheight', () => {
     [1234567, '1\u00a0234\u00a0567'],
     [1522.6, '1\u00a0523'],
   ])('%j gives %j', (metres, expected) => {
-    expect(formatDropheight(metres)).toBe(expected)
+    expect(formatDropHeight(metres)).toBe(expected)
   })
 })
 
@@ -30,7 +30,7 @@ describe('isSkiRideStats', () => {
     ['null', null],
     ['no days', { ...fixture, days: undefined }],
     ['a day without a date', { ...fixture, days: [{ entries: [] }] }],
-    ['an entry without dropheight', { ...fixture, days: [{ date: '2026-12-05', entries: [{ guestId: 'g' }] }] }],
+    ['an entry without dropHeight', { ...fixture, days: [{ date: '2026-12-05', entries: [{ guestId: 'g' }] }] }],
     [
       'a season without skiDays',
       { ...fixture, seasons: [{ seasonId: 31, name: 'x', entries: [fixture.days[0].entries[0]] }] },
@@ -40,8 +40,8 @@ describe('isSkiRideStats', () => {
     expect(isSkiRideStats(payload)).toBe(false)
   })
 
-  test('accepts a missing or null comparedToPreviousSeason', () => {
-    const entry = { ...fixture.seasons[0].entries[0], comparedToPreviousSeason: null }
+  test('accepts season figures without previous season and difference', () => {
+    const entry = { ...fixture.seasons[0].entries[0], skiDays: { current: 2, previous: null } }
     expect(isSkiRideStats({ ...fixture, seasons: [{ ...fixture.seasons[0], entries: [entry] }] })).toBe(true)
   })
 })
@@ -56,7 +56,7 @@ describe('buildSkiRidesView', () => {
         firstName: 'Anna',
         avatarUrl: 'data:image/jpeg;base64,AQID',
         initials: 'AT',
-        dropheight: '1\u00a0543',
+        dropHeight: '1\u00a0543',
         position: 1,
       },
       {
@@ -64,7 +64,7 @@ describe('buildSkiRidesView', () => {
         firstName: 'Bjørn',
         avatarUrl: null,
         initials: 'BT',
-        dropheight: '1\u00a0523',
+        dropHeight: '1\u00a0523',
         position: 2,
       },
     ])
@@ -79,7 +79,7 @@ describe('buildSkiRidesView', () => {
       firstName: 'Anna',
       avatarUrl: 'data:image/jpeg;base64,AQID',
       initials: 'AT',
-      dropheight: '5\u00a0225',
+      dropHeight: '5\u00a0225',
       position: 1,
       skiDays: 2,
       comparedToPreviousSeason: -25,
@@ -91,8 +91,8 @@ describe('buildSkiRidesView', () => {
     expect(view?.dayGuests.map((guest) => guest.firstName)).not.toContain('Carl')
     expect(view?.seasonGuests.map((guest) => guest.firstName)).toContain('Carl')
     // The same skier has a different drop and position in the two lists.
-    expect(view?.dayGuests[1]).toMatchObject({ dropheight: '1\u00a0523', position: 2 })
-    expect(view?.seasonGuests[1]).toMatchObject({ dropheight: '5\u00a0205', position: 2 })
+    expect(view?.dayGuests[1]).toMatchObject({ dropHeight: '1\u00a0523', position: 2 })
+    expect(view?.seasonGuests[1]).toMatchObject({ dropHeight: '5\u00a0205', position: 2 })
   })
 
   test('sorts the day list by position and then first name', () => {
@@ -125,7 +125,7 @@ describe('buildSkiRidesView', () => {
 
   test('has no day list without ski days in the window, and keeps a missing comparison as null', () => {
     const season = stats.seasons[0]
-    const entry = { ...season.entries[0], comparedToPreviousSeason: undefined }
+    const entry = { ...season.entries[0], skiDays: { current: 2 } }
     const view = buildSkiRidesView({ ...stats, days: [], seasons: [{ ...season, entries: [entry] }] }, {})
     expect(view).toMatchObject({ latestDay: null, dayGuests: [] })
     expect(view?.seasonGuests[0]).toMatchObject({ avatarUrl: null, comparedToPreviousSeason: null })
@@ -184,5 +184,12 @@ describe('buildViewModel with display ski-rides', () => {
 
   test('is not part of the other displays', () => {
     expect(build({ config: { ...config, display: 'full' } }).skiRides).toBeNull()
+  })
+})
+
+describe('isSkiRideStats season figures', () => {
+  test('rejects a season figure that is a plain number (the old shape)', () => {
+    const entry = { ...fixture.seasons[0].entries[0], skiDays: 2 }
+    expect(isSkiRideStats({ ...fixture, seasons: [{ ...fixture.seasons[0], entries: [entry] }] })).toBe(false)
   })
 })

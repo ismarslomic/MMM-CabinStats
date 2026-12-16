@@ -68,7 +68,7 @@
   </div>
 
   <span class="cabin-ski-position bright{% if guest.position == 1 %} cabin-ski-position-first{% endif %}" aria-label="{{ 'SKI_POSITION' | translate({ position: guest.position }) }}">#{{ guest.position }}</span>
-  <span class="cabin-ski-value bright">{{ guest.dropheight }}<span class="cabin-ski-unit">&nbsp;m</span></span>
+  <span class="cabin-ski-value bright">{{ guest.dropHeight }}<span class="cabin-ski-unit">&nbsp;m</span></span>
 </li>
 {% endmacro %}
 

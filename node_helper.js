@@ -257,14 +257,24 @@ function isDayEntry(value) {
         isString(value.guestId) &&
         isString(value.firstName) &&
         isString(value.lastName) &&
-        isNumber(value.dropheight) &&
+        isNumber(value.dropHeight) &&
         isNumber(value.position));
 }
+/** A season figure: the current value, and the previous season and the difference when there is a previous season. */
+function isSeasonStat(value) {
+    return (isRecord$1(value) &&
+        isNumber(value.current) &&
+        isOptional(value.previous, isNumber) &&
+        isOptional(value.diff, isNumber));
+}
 function isSeasonEntry(value) {
-    return (isDayEntry(value) &&
-        isRecord$1(value) &&
-        isNumber(value.skiDays) &&
-        isOptional(value.comparedToPreviousSeason, isNumber));
+    return (isRecord$1(value) &&
+        isString(value.guestId) &&
+        isString(value.firstName) &&
+        isString(value.lastName) &&
+        isSeasonStat(value.dropHeight) &&
+        isSeasonStat(value.position) &&
+        isSeasonStat(value.skiDays));
 }
 function isDay(value) {
     return isRecord$1(value) && isIsoDate(value.date) && isArrayOf(value.entries, isDayEntry);

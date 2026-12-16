@@ -89,9 +89,9 @@ describe('templates/MMM-CabinStats.njk ski rides', () => {
     const base = fixture as unknown as SkiRideStats
     const [first, second, third] = base.seasons[0].entries
     const entries = [
-      { ...first, comparedToPreviousSeason: 3 },
-      { ...second, comparedToPreviousSeason: 0 },
-      { ...third, comparedToPreviousSeason: null },
+      { ...first, skiDays: { current: 5, previous: 2, diff: 3 } },
+      { ...second, skiDays: { current: 5, previous: 5, diff: 0 } },
+      { ...third, skiDays: { current: 5, previous: null, diff: null } },
     ]
     const html = render({ ...base, seasons: [{ ...base.seasons[0], entries }] })
     expect(html).toContain('aria-label="3 flere skidager enn forrige sesong">▲&nbsp;3</span>')

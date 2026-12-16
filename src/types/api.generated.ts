@@ -406,8 +406,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Dropheight of the family per day, week and season
-         * @description Admin, family user and the service user (the smart mirror). The vertical drop in metres of the family members that skied in the window, per day, with the total of every ISO week and every season that has a day in the window (the totals count the whole week or season, also outside the window). Every day, week and season lists the members sorted by position among the family (highest dropheight first, equal values share a position). The data comes from the ski resort app and is stored per resort date, with no time zone conversion. A family member who did not ski in the window is not listed. Errors are JSON with a code and a message.
+         * Drop height of the family per day, week and season
+         * @description Admin, family user and the service user (the smart mirror). The vertical drop in metres of the family members that skied in the window, per day, with the total of every ISO week and every season that has a day in the window (the totals count the whole week or season, also outside the window). Every day, week and season lists the members sorted by position among the family (highest drop height first, equal values share a position). Every season entry also compares dropHeight, skiDays and position with the previous winter season (the season number minus 2) as current, previous and diff (current minus previous). The data comes from the ski resort app and is stored per resort date, with no time zone conversion. A family member who did not ski in the window is not listed. Errors are JSON with a code and a message.
          */
         get: operations["getSkiRideStats"];
         put?: never;
@@ -2730,9 +2730,9 @@ export interface components {
              * @description Vertical drop in metres of the guest in the period (a day, a week or a season).
              * @example 3682
              */
-            dropheight: number;
+            dropHeight: number;
             /**
-             * @description Position of the guest among the family members that skied in the same period, by dropheight, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
+             * @description Position of the guest among the family members that skied in the same period, by drop height, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
              * @example 1
              */
             position: number;
@@ -2750,7 +2750,7 @@ export interface components {
         };
         /**
          * SkiRideBestDay
-         * @description The ski day with the highest dropheight of a guest in a week or a season (the earliest of equal days). The property is null when the guest has no ski day.
+         * @description The ski day with the highest drop height of a guest in a week or a season (the earliest of equal days). The property is null when the guest has no ski day.
          */
         SkiRideBestDay: {
             /**
@@ -2763,7 +2763,7 @@ export interface components {
              * @description Vertical drop in metres on that day.
              * @example 9500
              */
-            dropheight: number;
+            dropHeight: number;
         } | null;
         /** SkiRideStatsWeekEntryResponse */
         SkiRideStatsWeekEntryResponse: {
@@ -2786,14 +2786,14 @@ export interface components {
              * @description Vertical drop in metres of the guest in the whole week.
              * @example 21500
              */
-            dropheight: number;
+            dropHeight: number;
             /**
-             * @description Position of the guest among the family members that skied in the same period, by dropheight, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
+             * @description Position of the guest among the family members that skied in the same period, by drop height, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
              * @example 1
              */
             position: number;
             /**
-             * @description Number of days in the week on which the guest skied (a dropheight above zero).
+             * @description Number of days in the week on which the guest skied (a drop height above zero).
              * @example 3
              */
             skiDays: number;
@@ -2803,11 +2803,11 @@ export interface components {
              */
             comparedToPreviousWeek: number;
             /**
-             * @description Average dropheight in metres of a ski day in the week, rounded to whole metres. Null if the guest has no ski day.
+             * @description Average drop height in metres of a ski day in the week, rounded to whole metres. Null if the guest has no ski day.
              * @example 7167
              */
-            avgDropheightPerSkiDay?: number | null;
-            maxDropheightInDay?: components["schemas"]["SkiRideBestDay"];
+            avgDropHeightPerSkiDay?: number | null;
+            maxDropHeightInDay?: components["schemas"]["SkiRideBestDay"];
         };
         /** SkiRideStatsWeekResponse */
         SkiRideStatsWeekResponse: {
@@ -2823,6 +2823,69 @@ export interface components {
             weekNumber: number;
             /** @description The members that skied in the week, sorted by position, then first name. */
             entries: components["schemas"]["SkiRideStatsWeekEntryResponse"][];
+        };
+        /**
+         * DropHeightSeasonStat
+         * @description The vertical drop in metres of a guest in a season compared with the previous winter season (the season number minus 2). Higher is better: diff is current minus previous, so a positive diff means more vertical drop than the previous season. A guest who did not ski in the previous season counts as zero. Previous and diff are null when no day of the previous season is stored for the family.
+         */
+        DropHeightSeasonStat: {
+            /**
+             * @description The vertical drop in metres in this season.
+             * @example 215000
+             */
+            current: number;
+            /**
+             * @description The vertical drop in metres in the previous winter season, zero when the guest did not ski. Null when no day of the previous season is stored for the family.
+             * @example 180000
+             */
+            previous?: number | null;
+            /**
+             * @description Current minus previous. Positive is better. Null when previous is null.
+             * @example 35000
+             */
+            diff?: number | null;
+        };
+        /**
+         * PositionSeasonStat
+         * @description The position of a guest in a season compared with the previous winter season (the season number minus 2). Lower is better: diff is current minus previous, so a negative diff means the guest moved up the ranking. Previous and diff are null when the guest was not among the family members that skied in the previous season, and when no day of it is stored for the family. The position is computed from the stored days, as described for position.
+         */
+        PositionSeasonStat: {
+            /**
+             * @description Position of the guest among the family members that skied in the same period, by drop height, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
+             * @example 1
+             */
+            current: number;
+            /**
+             * @description The position in the previous winter season. Null when the guest did not ski then, or when no day of it is stored.
+             * @example 2
+             */
+            previous?: number | null;
+            /**
+             * @description Current minus previous. Negative is better. Null when previous is null.
+             * @example -1
+             */
+            diff?: number | null;
+        };
+        /**
+         * SkiDaysSeasonStat
+         * @description The number of ski days (a drop height above zero) of a guest in a season compared with the previous winter season (the season number minus 2). Higher is better: diff is current minus previous, so a positive diff means more ski days than the previous season. A guest who did not ski in the previous season counts as zero. Previous and diff are null when no day of the previous season is stored for the family.
+         */
+        SkiDaysSeasonStat: {
+            /**
+             * @description The number of ski days in this season.
+             * @example 24
+             */
+            current: number;
+            /**
+             * @description The number of ski days in the previous winter season, zero when the guest did not ski. Null when no day of the previous season is stored for the family.
+             * @example 20
+             */
+            previous?: number | null;
+            /**
+             * @description Current minus previous. Positive is better. Null when previous is null.
+             * @example 4
+             */
+            diff?: number | null;
         };
         /**
          * MonthlySkiDaysCount
@@ -2862,32 +2925,15 @@ export interface components {
              * @example Nordmann
              */
             lastName: string;
+            dropHeight: components["schemas"]["DropHeightSeasonStat"];
+            position: components["schemas"]["PositionSeasonStat"];
+            skiDays: components["schemas"]["SkiDaysSeasonStat"];
             /**
-             * @description Vertical drop in metres of the guest in the whole season.
-             * @example 215000
-             */
-            dropheight: number;
-            /**
-             * @description Position of the guest among the family members that skied in the same period, by dropheight, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
-             * @example 1
-             */
-            position: number;
-            /**
-             * @description Number of days in the season on which the guest skied (a dropheight above zero).
-             * @example 24
-             */
-            skiDays: number;
-            /**
-             * @description Ski days of this season minus the ski days of the guest in the previous winter season (the season number minus 2). Positive means more ski days than last season. Null when no day of the previous season is stored for the family; a guest who did not ski then counts as zero.
-             * @example 4
-             */
-            comparedToPreviousSeason?: number | null;
-            /**
-             * @description Average dropheight in metres of a ski day in the season, rounded to whole metres. Null if the guest has no ski day.
+             * @description Average drop height in metres of a ski day in the season, rounded to whole metres. Null if the guest has no ski day.
              * @example 8958
              */
-            avgDropheightPerSkiDay?: number | null;
-            maxDropheightInDay?: components["schemas"]["SkiRideBestDay"];
+            avgDropHeightPerSkiDay?: number | null;
+            maxDropHeightInDay?: components["schemas"]["SkiRideBestDay"];
             /**
              * @description Average number of ski days per month, over the months in which the guest skied at least once, with one decimal. Null if the guest has no ski day.
              * @example 6

@@ -9,7 +9,7 @@ export type SkiGuestView = {
   avatarUrl: string | null
   initials: string
   /** Ready to display without the unit, e.g. `1 523`. The template adds the unit `m` in a muted style. */
-  dropheight: string
+  dropHeight: string
   position: number
 }
 
@@ -39,7 +39,7 @@ export type SkiRidesView = {
 const nbsp = String.fromCharCode(0xa0)
 
 /** `5205` as `5 205` (no-break spaces as thousands separator). The unit is added by the template. */
-export function formatDropheight(metres: number): string {
+export function formatDropHeight(metres: number): string {
   return Math.round(metres)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, nbsp)
@@ -62,28 +62,34 @@ function latestDay(stats: SkiRideStats): SkiRideDay | undefined {
 }
 
 /** Best position first, equal positions by first name. */
-function byPosition(a: SkiRideDayEntry, b: SkiRideDayEntry): number {
-  return a.position - b.position || a.firstName.localeCompare(b.firstName, 'nb')
+function byPosition<T extends { firstName: string }>(position: (entry: T) => number): (a: T, b: T) => number {
+  return (a, b) => position(a) - position(b) || a.firstName.localeCompare(b.firstName, 'nb')
 }
 
 type Avatars = Readonly<Record<string, string | null>>
 
-function toGuestView(entry: SkiRideDayEntry, avatars: Avatars): SkiGuestView {
+function toGuestView(
+  entry: Pick<SkiRideDayEntry, 'guestId' | 'firstName' | 'lastName'>,
+  dropHeight: number,
+  position: number,
+  avatars: Avatars
+): SkiGuestView {
   return {
     guestId: entry.guestId,
     firstName: entry.firstName,
     avatarUrl: avatars[entry.guestId] ?? null,
     initials: initials(entry.firstName, entry.lastName),
-    dropheight: formatDropheight(entry.dropheight),
-    position: entry.position,
+    dropHeight: formatDropHeight(dropHeight),
+    position,
   }
 }
 
 function toSeasonGuestView(entry: SkiRideSeasonEntry, avatars: Avatars): SkiSeasonGuestView {
   return {
-    ...toGuestView(entry, avatars),
-    skiDays: entry.skiDays,
-    comparedToPreviousSeason: entry.comparedToPreviousSeason ?? null,
+    ...toGuestView(entry, entry.dropHeight.current, entry.position.current, avatars),
+    skiDays: entry.skiDays.current,
+    // Ski days of this season minus the previous season, null when there is no previous season to compare with.
+    comparedToPreviousSeason: entry.skiDays.diff ?? null,
   }
 }
 
@@ -99,8 +105,14 @@ export function buildSkiRidesView(stats: SkiRideStats | undefined, avatars: Avat
   const day = latestDay(stats)
   return {
     latestDay: day?.date ?? null,
-    dayGuests: day ? [...day.entries].sort(byPosition).map((entry) => toGuestView(entry, avatars)) : [],
+    dayGuests: day
+      ? [...day.entries]
+          .sort(byPosition((entry) => entry.position))
+          .map((entry) => toGuestView(entry, entry.dropHeight, entry.position, avatars))
+      : [],
     seasonName: season.name,
-    seasonGuests: [...season.entries].sort(byPosition).map((entry) => toSeasonGuestView(entry, avatars)),
+    seasonGuests: [...season.entries]
+      .sort(byPosition((entry) => entry.position.current))
+      .map((entry) => toSeasonGuestView(entry, avatars)),
   }
 }

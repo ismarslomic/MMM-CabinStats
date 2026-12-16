@@ -260,14 +260,24 @@
             isString(value.guestId) &&
             isString(value.firstName) &&
             isString(value.lastName) &&
-            isNumber(value.dropheight) &&
+            isNumber(value.dropHeight) &&
             isNumber(value.position));
     }
+    /** A season figure: the current value, and the previous season and the difference when there is a previous season. */
+    function isSeasonStat(value) {
+        return (isRecord$1(value) &&
+            isNumber(value.current) &&
+            isOptional(value.previous, isNumber) &&
+            isOptional(value.diff, isNumber));
+    }
     function isSeasonEntry(value) {
-        return (isDayEntry(value) &&
-            isRecord$1(value) &&
-            isNumber(value.skiDays) &&
-            isOptional(value.comparedToPreviousSeason, isNumber));
+        return (isRecord$1(value) &&
+            isString(value.guestId) &&
+            isString(value.firstName) &&
+            isString(value.lastName) &&
+            isSeasonStat(value.dropHeight) &&
+            isSeasonStat(value.position) &&
+            isSeasonStat(value.skiDays));
     }
     function isDay(value) {
         return isRecord$1(value) && isIsoDate(value.date) && isArrayOf(value.entries, isDayEntry);
@@ -406,7 +416,7 @@
     /** A no-break space, so a number and its unit never wrap apart. */
     const nbsp = String.fromCharCode(0xa0);
     /** `5205` as `5 205` (no-break spaces as thousands separator). The unit is added by the template. */
-    function formatDropheight(metres) {
+    function formatDropHeight(metres) {
         return Math.round(metres)
             .toString()
             .replace(/\B(?=(\d{3})+(?!\d))/g, nbsp);
@@ -426,24 +436,25 @@
             .at(-1);
     }
     /** Best position first, equal positions by first name. */
-    function byPosition(a, b) {
-        return a.position - b.position || a.firstName.localeCompare(b.firstName, 'nb');
+    function byPosition(position) {
+        return (a, b) => position(a) - position(b) || a.firstName.localeCompare(b.firstName, 'nb');
     }
-    function toGuestView$1(entry, avatars) {
+    function toGuestView$1(entry, dropHeight, position, avatars) {
         return {
             guestId: entry.guestId,
             firstName: entry.firstName,
             avatarUrl: avatars[entry.guestId] ?? null,
             initials: initials(entry.firstName, entry.lastName),
-            dropheight: formatDropheight(entry.dropheight),
-            position: entry.position,
+            dropHeight: formatDropHeight(dropHeight),
+            position,
         };
     }
     function toSeasonGuestView(entry, avatars) {
         return {
-            ...toGuestView$1(entry, avatars),
-            skiDays: entry.skiDays,
-            comparedToPreviousSeason: entry.comparedToPreviousSeason ?? null,
+            ...toGuestView$1(entry, entry.dropHeight.current, entry.position.current, avatars),
+            skiDays: entry.skiDays.current,
+            // Ski days of this season minus the previous season, null when there is no previous season to compare with.
+            comparedToPreviousSeason: entry.skiDays.diff ?? null,
         };
     }
     /**
@@ -459,9 +470,15 @@
         const day = latestDay(stats);
         return {
             latestDay: day?.date ?? null,
-            dayGuests: day ? [...day.entries].sort(byPosition).map((entry) => toGuestView$1(entry, avatars)) : [],
+            dayGuests: day
+                ? [...day.entries]
+                    .sort(byPosition((entry) => entry.position))
+                    .map((entry) => toGuestView$1(entry, entry.dropHeight, entry.position, avatars))
+                : [],
             seasonName: season.name,
-            seasonGuests: [...season.entries].sort(byPosition).map((entry) => toSeasonGuestView(entry, avatars)),
+            seasonGuests: [...season.entries]
+                .sort(byPosition((entry) => entry.position.current))
+                .map((entry) => toSeasonGuestView(entry, avatars)),
         };
     }
 
