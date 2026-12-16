@@ -1,0 +1,231 @@
+{
+  "from": "2026-11-01",
+  "to": "2026-12-15",
+  "days": [
+    {
+      "date": "2026-12-05",
+      "entries": [
+        {
+          "guestId": "guest-1",
+          "firstName": "Anna",
+          "lastName": "Testesen",
+          "dropheight": 3682,
+          "position": 1
+        },
+        {
+          "guestId": "guest-2",
+          "firstName": "Bjørn",
+          "lastName": "Testesen",
+          "dropheight": 3682,
+          "position": 1
+        },
+        {
+          "guestId": "guest-3",
+          "firstName": "Carl",
+          "lastName": "Testesen",
+          "dropheight": 3682,
+          "position": 1
+        },
+        {
+          "guestId": "guest-4",
+          "firstName": "Dora",
+          "lastName": "Eksempel",
+          "dropheight": 1678,
+          "position": 4
+        }
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "entries": [
+        {
+          "guestId": "guest-1",
+          "firstName": "Anna",
+          "lastName": "Testesen",
+          "dropheight": 1543,
+          "position": 1
+        },
+        {
+          "guestId": "guest-2",
+          "firstName": "Bjørn",
+          "lastName": "Testesen",
+          "dropheight": 1523,
+          "position": 2
+        }
+      ]
+    }
+  ],
+  "weeks": [
+    {
+      "weekYear": 2026,
+      "weekNumber": 49,
+      "entries": [
+        {
+          "guestId": "guest-1",
+          "firstName": "Anna",
+          "lastName": "Testesen",
+          "dropheight": 5225,
+          "position": 1,
+          "skiDays": 2,
+          "comparedToPreviousWeek": 2,
+          "avgDropheightPerSkiDay": 2613,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 3682
+          }
+        },
+        {
+          "guestId": "guest-2",
+          "firstName": "Bjørn",
+          "lastName": "Testesen",
+          "dropheight": 5205,
+          "position": 2,
+          "skiDays": 2,
+          "comparedToPreviousWeek": 2,
+          "avgDropheightPerSkiDay": 2603,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 3682
+          }
+        },
+        {
+          "guestId": "guest-3",
+          "firstName": "Carl",
+          "lastName": "Testesen",
+          "dropheight": 3682,
+          "position": 3,
+          "skiDays": 1,
+          "comparedToPreviousWeek": 1,
+          "avgDropheightPerSkiDay": 3682,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 3682
+          }
+        },
+        {
+          "guestId": "guest-4",
+          "firstName": "Dora",
+          "lastName": "Eksempel",
+          "dropheight": 1678,
+          "position": 4,
+          "skiDays": 1,
+          "comparedToPreviousWeek": 1,
+          "avgDropheightPerSkiDay": 1678,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 1678
+          }
+        }
+      ]
+    }
+  ],
+  "seasons": [
+    {
+      "seasonId": 31,
+      "name": "2026/2027",
+      "type": "Winter",
+      "entries": [
+        {
+          "guestId": "guest-1",
+          "firstName": "Anna",
+          "lastName": "Testesen",
+          "dropheight": 5225,
+          "position": 1,
+          "skiDays": 2,
+          "comparedToPreviousSeason": -25,
+          "avgDropheightPerSkiDay": 2613,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 3682
+          },
+          "avgSkiDaysPerMonth": 2,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          }
+        },
+        {
+          "guestId": "guest-2",
+          "firstName": "Bjørn",
+          "lastName": "Testesen",
+          "dropheight": 5205,
+          "position": 2,
+          "skiDays": 2,
+          "comparedToPreviousSeason": -27,
+          "avgDropheightPerSkiDay": 2603,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 3682
+          },
+          "avgSkiDaysPerMonth": 2,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          }
+        },
+        {
+          "guestId": "guest-3",
+          "firstName": "Carl",
+          "lastName": "Testesen",
+          "dropheight": 3682,
+          "position": 3,
+          "skiDays": 1,
+          "comparedToPreviousSeason": -27,
+          "avgDropheightPerSkiDay": 3682,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 3682
+          },
+          "avgSkiDaysPerMonth": 1,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          }
+        },
+        {
+          "guestId": "guest-4",
+          "firstName": "Dora",
+          "lastName": "Eksempel",
+          "dropheight": 1678,
+          "position": 4,
+          "skiDays": 1,
+          "comparedToPreviousSeason": -19,
+          "avgDropheightPerSkiDay": 1678,
+          "maxDropheightInDay": {
+            "date": "2026-12-05",
+            "dropheight": 1678
+          },
+          "avgSkiDaysPerMonth": 1,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          }
+        }
+      ]
+    }
+  ]
+}

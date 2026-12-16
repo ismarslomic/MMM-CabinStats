@@ -3,6 +3,10 @@ import { FunFact, LiveGuestStats, LiveStats } from '../types/LiveStats'
 import { FactView, toFactView } from './factView'
 import { initials } from './initials'
 import { clampIndex, rotatingGuestFacts } from './rotation'
+import { buildSkiRidesView, SkiRidesView } from './skiRides'
+import { isSkiSeason } from './skiSeason'
+import { SkiRideStats } from '../types/SkiRideStats'
+import { Age, ageSince } from './age'
 
 /**
  * Which view the template renders:
@@ -10,8 +14,9 @@ import { clampIndex, rotatingGuestFacts } from './rotation'
  * - `empty`: no data has been loaded yet (or the backend has never answered). Renders nothing.
  * - `occupied`: the cabin is occupied, guests of the current reservation are shown.
  * - `compact`: the cabin is not occupied, next visit and totals are shown.
+ * - `ski-rides`: the ski stats of the family, for `display: 'ski-rides'`.
  */
-export type ViewName = 'config-error' | 'empty' | 'occupied' | 'compact'
+export type ViewName = 'config-error' | 'empty' | 'occupied' | 'compact' | 'ski-rides'
 
 /** A guest as the template needs it. */
 export type GuestView = {
@@ -60,6 +65,10 @@ export type ViewModel = {
   /** Current cabin fact in the rotation, `null` when there is none or `showCabinFacts` is off. */
   cabinFact: FactView | null
   nextVisit: NextVisitView | null
+  /** The ski stats of the family, `null` unless `display` is `ski-rides` and it is winter with data. */
+  skiRides: SkiRidesView | null
+  /** How long ago the ski stats were fetched, `null` without ski rides. Shown at the bottom of the section. */
+  updated: Age | null
   totals: { visits: number; nights: number; uniqueGuests: number } | null
   /** Animation speed in milliseconds for `updateDom`. */
   animationSpeed: number
@@ -72,6 +81,14 @@ export type ViewModelInput = {
   liveStats: LiveStats | undefined
   guestFactIndex: number
   cabinFactIndex: number
+  /** Latest ski stats, `undefined` until the first response of an instance with `display: 'ski-rides'`. */
+  skiRideStats?: SkiRideStats
+  /** Avatars of the guests in the ski stats, as `data:` urls. */
+  skiRideAvatars?: Readonly<Record<string, string | null>>
+  /** When the stats were fetched, as a Unix timestamp in milliseconds. */
+  fetchedAt?: number
+  /** The current time. Passed in so the model does not read the clock itself. */
+  today?: Date
 }
 
 const emptyViewModel = (view: ViewName, display: Display, animationSpeed: number): ViewModel => ({
@@ -83,6 +100,8 @@ const emptyViewModel = (view: ViewName, display: Display, animationSpeed: number
   guestFact: null,
   cabinFact: null,
   nextVisit: null,
+  skiRides: null,
+  updated: null,
   totals: null,
   animationSpeed,
 })
@@ -116,10 +135,25 @@ function toGuestView(guest: LiveGuestStats, apiBaseUrl: string | undefined): Gue
 }
 
 /** Builds the template data from the config, the latest stats and the rotation indices. */
-export function buildViewModel({ config, liveStats, guestFactIndex, cabinFactIndex }: ViewModelInput): ViewModel {
+export function buildViewModel({
+  config,
+  liveStats,
+  guestFactIndex,
+  cabinFactIndex,
+  skiRideStats,
+  skiRideAvatars = {},
+  fetchedAt,
+  today = new Date(),
+}: ViewModelInput): ViewModel {
   const { animationSpeed, display } = config
   const apiBaseUrl = normaliseApiBaseUrl(config.apiBaseUrl)
   if (apiBaseUrl === undefined) return emptyViewModel('config-error', display, animationSpeed)
+  if (display === 'ski-rides') {
+    // Not shown in the summer season, also when old stats are still in memory.
+    const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars) : null
+    const updated = skiRides && fetchedAt !== undefined ? ageSince(fetchedAt, today.getTime()) : null
+    return { ...emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed), skiRides, updated }
+  }
   if (liveStats === undefined) return emptyViewModel('empty', display, animationSpeed)
 
   const current = liveStats.isOccupied ? liveStats.currentReservation : null
@@ -151,6 +185,8 @@ export function buildViewModel({ config, liveStats, guestFactIndex, cabinFactInd
           guests: next.guests.map((guest) => toGuestView(guest, apiBaseUrl)),
         }
       : null,
+    skiRides: null,
+    updated: null,
     totals: {
       visits: liveStats.allTimeVisits,
       nights: liveStats.allTimeNights,

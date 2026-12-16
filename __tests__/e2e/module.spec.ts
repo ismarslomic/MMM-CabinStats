@@ -323,3 +323,82 @@ test.describe('MMM-CabinStats', () => {
     })
   })
 })
+
+test.describe('MMM-CabinStats ski rides', () => {
+  /** The ski rides instance in `mm/config.js`, `display: 'ski-rides'`. */
+  function skiRides(page: Page): Locator {
+    return page.getByRole('region', { name: 'Skikjøring' })
+  }
+
+  test.describe('in the winter season', () => {
+    test.beforeEach(async ({ page }) => {
+      // The module decides from the clock of the browser. Only the date is fixed, the timers keep running.
+      await page.clock.setFixedTime(new Date('2026-12-15T18:34:00'))
+      await page.goto('/')
+    })
+
+    test('shows the latest ski day and the season as two separate lists', async ({ page }) => {
+      const view = skiRides(page)
+      await expect(view.getByRole('heading', { level: 2, name: 'Skikjøring' })).toBeVisible()
+      await expect(view.getByRole('heading', { level: 3 })).toHaveText([
+        'Siste skidag søndag 6. des.',
+        'Sesongen 2026/2027',
+      ])
+    })
+
+    test('shows avatar, name, position and drop of the skiers of the latest day, and nothing else', async ({
+      page,
+    }) => {
+      const day = skiRides(page).getByRole('region', { name: 'Siste skidag søndag 6. des.' }).getByRole('listitem')
+      await expect(day).toHaveCount(2)
+
+      await expect(day.nth(0)).toContainText('Anna')
+      await expect(day.nth(0).getByLabel('Plass 1')).toHaveText('#1')
+      await expect(day.nth(0)).toContainText('1\u00a0543')
+      await expect(day.nth(0)).not.toContainText('dag')
+      await expect(day.nth(1)).toContainText('Bjørn')
+      await expect(day.nth(1)).toContainText('1\u00a0523')
+    })
+
+    test('shows the drop, position, ski days and change of the season for every skier', async ({ page }) => {
+      const season = skiRides(page).getByRole('region', { name: 'Sesongen 2026/2027' }).getByRole('listitem')
+      await expect(season).toHaveCount(4)
+
+      await expect(season.nth(0)).toContainText('Anna')
+      await expect(season.nth(0).getByLabel('Plass 1')).toHaveText('#1')
+      await expect(season.nth(0)).toContainText('5\u00a0225')
+      await expect(season.nth(0)).toContainText('2 skidager')
+      await expect(season.nth(0).getByLabel('25 færre skidager enn forrige sesong')).toBeVisible()
+
+      // Carl did not ski on the latest day, so he is only in this list.
+      await expect(season.nth(2)).toContainText('Carl')
+      await expect(season.nth(2)).toContainText('1 skidag')
+    })
+
+    test('says how long ago the stats were fetched, below the lists', async ({ page }) => {
+      // The browser clock is fixed and the helper uses the real one, so only the form of the text is certain.
+      await expect(skiRides(page).locator('.cabin-ski-updated')).toHaveText(
+        /^\s*(akkurat nå|for \d+ (minutt|minutter|time|timer|dag|dager) siden)\s*$/
+      )
+    })
+
+    test('loads the avatar photos from the backend', async ({ page }) => {
+      const images = skiRides(page).locator('img.cabin-avatar-image')
+      await expect(images).toHaveCount(6)
+      await expect(images.first()).toHaveAttribute('src', /^data:image\/png;base64,/)
+    })
+
+    test('does not change the other instances', async ({ page }) => {
+      // The four stats instances with a backend render a region; the config error instance renders none.
+      await expect(regions(page)).toHaveCount(4)
+    })
+  })
+
+  test('shows nothing in the summer season', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-08-15T12:00:00'))
+    await page.goto('/')
+    // The other instances have rendered when the first of them is visible.
+    await expect(regions(page).first()).toBeVisible()
+    await expect(skiRides(page)).toHaveCount(0)
+  })
+})

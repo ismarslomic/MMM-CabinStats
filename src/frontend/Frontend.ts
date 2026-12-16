@@ -1,6 +1,6 @@
 import { FrontendModule } from '../types/FrontendModule'
 import * as Log from 'logger'
-import { defaultConfig, hasApiBaseUrl, resolveConfig } from '../types/Config'
+import { defaultConfig, hasApiBaseUrl, ResolvedConfig, resolveConfig } from '../types/Config'
 import { SocketNotification } from '../constants/SocketNotifications'
 import {
   GuestProfileRequest,
@@ -8,7 +8,10 @@ import {
   isGuestProfileResponse,
   isLiveStatsError,
   isLiveStatsResponse,
+  isSkiRidesError,
+  isSkiRidesResponse,
   LiveStatsRequest,
+  SkiRidesRequest,
 } from '../types/Messages'
 import { buildViewModel } from './viewModel'
 import { TemplateData, toTemplateData } from './display'
@@ -18,6 +21,15 @@ import { toFactView } from './factView'
 import { createGuestOverlay, updateGuestOverlayFact } from './guestOverlay'
 import { yearMonthOf } from './guestProfile'
 import { GuestProfileStats } from '../types/GuestProfileStats'
+import { skiSeasonWindow } from './skiSeason'
+import { ageSince } from './age'
+
+/**
+ * How often a ski rides instance checks whether the age of its data ("for 4 minutter siden") has changed, in
+ * milliseconds. The age is not counted from the start of the module but from the last fetch, so the check is frequent
+ * and the instance is only rendered again when the text changes.
+ */
+const ageCheckInterval = 10_000
 
 const frontendModule: Omit<
   FrontendModule,
@@ -71,14 +83,20 @@ const frontendModule: Omit<
   },
 
   getTemplateData(): TemplateData {
-    return toTemplateData(
-      buildViewModel({
-        config: resolveConfig(this.config),
-        liveStats: this.state?.liveStats,
-        guestFactIndex: this.state?.guestFactIndex ?? 0,
-        cabinFactIndex: this.state?.cabinFactIndex ?? 0,
-      })
-    )
+    const today = new Date()
+    const viewModel = buildViewModel({
+      config: resolveConfig(this.config),
+      liveStats: this.state?.liveStats,
+      guestFactIndex: this.state?.guestFactIndex ?? 0,
+      cabinFactIndex: this.state?.cabinFactIndex ?? 0,
+      skiRideStats: this.state?.skiRideStats,
+      skiRideAvatars: this.state?.skiRideAvatars,
+      fetchedAt: this.state?.fetchedAt,
+      today,
+    })
+    // Remember the age that is shown, so the age timer renders again only when the text would change.
+    if (this.state) this.state.renderedAge = viewModel.updated ?? undefined
+    return toTemplateData(viewModel, today)
   },
 
   getTranslations(): Record<string, string> {
@@ -132,6 +150,36 @@ const frontendModule: Omit<
         Log.error(`${this.name} could not load guest profile: ${payload.message}`)
       }
       this.finishGuestProfile(payload.identifier, payload.guestId, 'error')
+    } else if (notificationIdentifier === SocketNotification.SKI_RIDES_RESPONSE) {
+      if (!isSkiRidesResponse(payload)) {
+        Log.error(`${this.name} received an invalid ski rides response`)
+        return
+      }
+      if (payload.identifier !== this.identifier) {
+        return
+      }
+      Log.debug(`${this.name} received ski rides fetched at ${payload.fetchedAt}`)
+      const previous = this.state
+      this.state = {
+        guestFactIndex: 0,
+        cabinFactIndex: 0,
+        ...previous,
+        skiRideStats: payload.skiRideStats,
+        skiRideAvatars: payload.avatars,
+        // The age is counted with the clock of the browser, from when the data arrived. The helper may run on another
+        // machine whose clock differs, and the data is only a few milliseconds old when it arrives.
+        fetchedAt: Date.now(),
+      }
+      this.updateDom(resolveConfig(this.config).animationSpeed)
+    } else if (notificationIdentifier === SocketNotification.SKI_RIDES_ERROR) {
+      if (!isSkiRidesError(payload)) {
+        Log.error(`${this.name} received an invalid ski rides error`)
+        return
+      }
+      if (payload.identifier === this.identifier) {
+        // Keep showing the last good data; the helper has already logged the details.
+        Log.error(`${this.name} could not load ski rides: ${payload.message}`)
+      }
     } else {
       Log.error(`${this.name} received unknown socket notification: '${notificationIdentifier}'`)
     }
@@ -180,6 +228,13 @@ const frontendModule: Omit<
     if (this.isPollingSuspended || !hasApiBaseUrl(config)) {
       return
     }
+    if (config.display === 'ski-rides') {
+      // No facts here, but the age of the data ("for 4 minutter siden") changes, and the text must follow the fetch.
+      this.ageTimer = setInterval(() => {
+        this.refreshAge()
+      }, ageCheckInterval)
+      return
+    }
     this.guestFactTimer = setInterval(() => {
       this.rotateGuestFact()
     }, config.guestFactInterval)
@@ -188,7 +243,19 @@ const frontendModule: Omit<
     }, config.cabinFactInterval)
   },
 
+  refreshAge(): void {
+    const state = this.state
+    if (!state?.skiRideStats || state.fetchedAt === undefined) return
+    const age = ageSince(state.fetchedAt, Date.now())
+    if (age.unit === state.renderedAge?.unit && age.count === state.renderedAge.count) return
+    this.updateDom(0)
+  },
+
   stopRotation(): void {
+    if (this.ageTimer !== undefined) {
+      clearInterval(this.ageTimer)
+      this.ageTimer = undefined
+    }
     if (this.guestFactTimer !== undefined) {
       clearInterval(this.guestFactTimer)
       this.guestFactTimer = undefined
@@ -334,9 +401,30 @@ const frontendModule: Omit<
     updateGuestOverlayFact(this.guestOverlay, toFactView(facts[guestView.factIndex]))
   },
 
+  loadSkiRides(config: ResolvedConfig): void {
+    const window = skiSeasonWindow(new Date())
+    if (!window) {
+      // Summer season: nothing to show, so drop the stats of the winter before.
+      if (this.state?.skiRideStats) {
+        this.state.skiRideStats = undefined
+        this.state.skiRideAvatars = undefined
+        this.state.fetchedAt = undefined
+        this.updateDom(config.animationSpeed)
+      }
+      return
+    }
+    Log.debug(`${this.name} is loading ski rides from ${window.from} to ${window.to}`)
+    const request: SkiRidesRequest = { identifier: this.identifier, config: this.config, ...window }
+    this.sendSocketNotification(SocketNotification.SKI_RIDES_REQUEST, request)
+  },
+
   loadData(): void {
     const config = resolveConfig(this.config)
     if (!hasApiBaseUrl(config)) {
+      return
+    }
+    if (config.display === 'ski-rides') {
+      this.loadSkiRides(config)
       return
     }
     Log.debug(`${this.name} is loading data`)

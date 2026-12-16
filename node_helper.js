@@ -42,9 +42,12 @@ var SocketNotification;
     SocketNotification["GUEST_PROFILE_REQUEST"] = "GUEST_PROFILE_REQUEST";
     SocketNotification["GUEST_PROFILE_RESPONSE"] = "GUEST_PROFILE_RESPONSE";
     SocketNotification["GUEST_PROFILE_ERROR"] = "GUEST_PROFILE_ERROR";
+    SocketNotification["SKI_RIDES_REQUEST"] = "SKI_RIDES_REQUEST";
+    SocketNotification["SKI_RIDES_RESPONSE"] = "SKI_RIDES_RESPONSE";
+    SocketNotification["SKI_RIDES_ERROR"] = "SKI_RIDES_ERROR";
 })(SocketNotification || (SocketNotification = {}));
 
-const displays = ['full', 'stats', 'facts'];
+const displays = ['full', 'stats', 'facts', 'ski-rides'];
 /** JavaScript timers use a signed 32-bit delay; larger values overflow. */
 const maximumTimerDelay = 2 ** 31 - 1;
 /** Defaults of every option except `apiBaseUrl`, which is required and has no default. `apiToken` is optional. */
@@ -249,6 +252,39 @@ function isGuestProfileStats(value) {
         isArrayOf(value.funFacts, isFunFact));
 }
 
+function isDayEntry(value) {
+    return (isRecord$1(value) &&
+        isString(value.guestId) &&
+        isString(value.firstName) &&
+        isString(value.lastName) &&
+        isNumber(value.dropheight) &&
+        isNumber(value.position));
+}
+function isSeasonEntry(value) {
+    return (isDayEntry(value) &&
+        isRecord$1(value) &&
+        isNumber(value.skiDays) &&
+        isOptional(value.comparedToPreviousSeason, isNumber));
+}
+function isDay(value) {
+    return isRecord$1(value) && isIsoDate(value.date) && isArrayOf(value.entries, isDayEntry);
+}
+function isSeason(value) {
+    return isRecord$1(value) && isNumber(value.seasonId) && isString(value.name) && isArrayOf(value.entries, isSeasonEntry);
+}
+/**
+ * Type guard for {@link SkiRideStats}. The payload crosses a runtime boundary (backend response), so every field the
+ * module reads is checked. The weeks are not read and only have to be a list.
+ */
+function isSkiRideStats(payload) {
+    return (isRecord$1(payload) &&
+        isIsoDate(payload.from) &&
+        isIsoDate(payload.to) &&
+        isArrayOf(payload.days, isDay) &&
+        Array.isArray(payload.weeks) &&
+        isArrayOf(payload.seasons, isSeason));
+}
+
 function isRecord(value) {
     return typeof value === 'object' && value !== null;
 }
@@ -262,6 +298,14 @@ function isLiveStatsRequest(payload) {
 /** Type guard for {@link GuestProfileRequest}: a valid {@link LiveStatsRequest} plus a non-empty `guestId`. */
 function isGuestProfileRequest(payload) {
     return (isLiveStatsRequest(payload) && 'guestId' in payload && typeof payload.guestId === 'string' && payload.guestId !== '');
+}
+/** Type guard for {@link SkiRidesRequest}: a valid {@link LiveStatsRequest} plus the `from` and `to` dates. */
+function isSkiRidesRequest(payload) {
+    return (isLiveStatsRequest(payload) &&
+        'from' in payload &&
+        isIsoDate(payload.from) &&
+        'to' in payload &&
+        isIsoDate(payload.to));
 }
 
 /**
@@ -320,6 +364,22 @@ async function fetchLiveStats({ apiBaseUrl, requestTimeout, apiToken }, fetchFn 
     const body = await fetchJson(url, { requestTimeout, apiToken }, fetchFn);
     if (!isLiveStats(body)) {
         throw new Error(`Response from ${url} does not match the expected live stats contract`);
+    }
+    return body;
+}
+
+/**
+ * Fetches `GET /api/stats/ski-rides` for the window `from` (inclusive) to `to` (exclusive), both `yyyy-MM-dd`, and
+ * validates the response.
+ *
+ * @throws Error with a short description on network failure, timeout, non-2xx status, invalid JSON or a payload
+ * that does not match the contract.
+ */
+async function fetchSkiRideStats(from, to, { apiBaseUrl, requestTimeout, apiToken }, fetchFn = fetch) {
+    const url = `${apiBaseUrl}/api/stats/ski-rides?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+    const body = await fetchJson(url, { requestTimeout, apiToken }, fetchFn);
+    if (!isSkiRideStats(body)) {
+        throw new Error(`Response from ${url} does not match the expected ski ride stats contract`);
     }
     return body;
 }
@@ -387,6 +447,24 @@ async function resolveAvatars(guests, options, fetchFn = fetch) {
         return { ...guest, avatarUrl: await dataUriFor(`${options.apiBaseUrl}${path}`, options, fetchFn) };
     }));
 }
+/**
+ * The avatar of each guest as a `data:` url, `null` for a guest whose avatar could not be loaded (including a guest
+ * without avatar). The ski stats carry no `avatarUrl`, so the url without the version parameter is used, and the
+ * images are fetched again on every request instead of cached.
+ */
+async function fetchGuestAvatars(guestIds, options, fetchFn = fetch) {
+    const entries = await Promise.all([...new Set(guestIds)].map(async (guestId) => {
+        try {
+            const url = `${options.apiBaseUrl}/api/guests/${encodeURIComponent(guestId)}/avatar`;
+            return [guestId, await fetchAvatar(url, options, fetchFn)];
+        }
+        catch (error) {
+            Log__namespace.debug(`No avatar for ${guestId}: ${error instanceof Error ? error.message : String(error)}`);
+            return [guestId, null];
+        }
+    }));
+    return Object.fromEntries(entries);
+}
 /** {@link resolveAvatars} for every guest of the current and next reservation. */
 async function resolveLiveStatsAvatars(liveStats, options, fetchFn = fetch) {
     const { currentReservation, nextReservation } = liveStats;
@@ -432,6 +510,13 @@ var Backend = NodeHelper.create({
             }
             void this.loadGuestProfile(request.identifier, request.guestId, request.config);
         }
+        else if (notification === SocketNotification.SKI_RIDES_REQUEST) {
+            if (!isSkiRidesRequest(request)) {
+                Log__namespace.error(`${this.name} received an invalid ski rides request`);
+                return;
+            }
+            void this.loadSkiRides(request.identifier, request.from, request.to, request.config);
+        }
         else {
             Log__namespace.error(`${this.name} received unknown socket notification: '${notification}'`);
         }
@@ -465,6 +550,28 @@ var Backend = NodeHelper.create({
         catch (error) {
             this.sendGuestProfileError(identifier, guestId, error instanceof Error ? error.message : String(error));
         }
+    },
+    async loadSkiRides(identifier, from, to, rawConfig) {
+        const config = resolveConfig(rawConfig);
+        if (!hasApiBaseUrl(config)) {
+            this.sendSkiRidesError(identifier, 'apiBaseUrl is missing or not a valid http(s) url');
+            return;
+        }
+        try {
+            const skiRideStats = await fetchSkiRideStats(from, to, config);
+            const guestIds = skiRideStats.seasons.flatMap((season) => season.entries.map((entry) => entry.guestId));
+            const avatars = await fetchGuestAvatars(guestIds, config);
+            const payload = { identifier, skiRideStats, avatars, fetchedAt: Date.now() };
+            this.sendSocketNotification(SocketNotification.SKI_RIDES_RESPONSE, payload);
+        }
+        catch (error) {
+            this.sendSkiRidesError(identifier, error instanceof Error ? error.message : String(error));
+        }
+    },
+    sendSkiRidesError(identifier, message) {
+        Log__namespace.error(`${this.name} could not load ski rides: ${message}`);
+        const payload = { identifier, message };
+        this.sendSocketNotification(SocketNotification.SKI_RIDES_ERROR, payload);
     },
     sendError(identifier, message) {
         Log__namespace.error(`${this.name} could not load live stats: ${message}`);

@@ -1,15 +1,17 @@
 /// <reference lib="dom" />
-import { Config } from './Config'
+import { Config, ResolvedConfig } from './Config'
 import { LiveStats } from './LiveStats'
 import { TemplateData } from '../frontend/display'
 import { GuestViewState } from '../frontend/guestView'
 import { GuestProfileStats } from './GuestProfileStats'
+import { SkiRideStats } from './SkiRideStats'
+import { Age } from '../frontend/age'
 
 /** What the frontend remembers between renders. */
 export type FrontendState = {
   /** Latest valid stats, `undefined` until the first response. Kept when later requests fail. */
   liveStats?: LiveStats
-  /** When `liveStats` was fetched, as a Unix timestamp in milliseconds. */
+  /** When `liveStats`, or the ski stats of a `ski-rides` instance, were fetched, as a Unix timestamp in milliseconds. */
   fetchedAt?: number
   /** Index into the interleaved guest facts of the current reservation. */
   guestFactIndex: number
@@ -17,6 +19,12 @@ export type FrontendState = {
   cabinFactIndex: number
   /** The open guest view, `undefined` while it is closed. */
   guestView?: GuestViewState
+  /** Latest valid ski stats of an instance with `display: 'ski-rides'`. Kept when later requests fail. */
+  skiRideStats?: SkiRideStats
+  /** Avatars of the guests in `skiRideStats` as `data:` urls, `null` when a guest has none. */
+  skiRideAvatars?: Record<string, string | null>
+  /** The age of the ski stats as last rendered, so a new render is only needed when it changes. */
+  renderedAge?: Age
 }
 
 type MagicMirrorModule = Module.ModuleProperties<Config>
@@ -91,6 +99,13 @@ export interface FrontendModule {
    * The latest stats received from the node helper and the rotation indices. Used by `getTemplateData()`.
    */
   state?: FrontendState
+
+  /**
+   * @custom
+   * Handle of the interval timer that checks every few seconds whether the age of the data of a `ski-rides` instance has
+   * changed, so "4 minutes ago" stays right.
+   */
+  ageTimer?: ReturnType<typeof setInterval>
 
   /**
    * @custom
@@ -246,6 +261,20 @@ export interface FrontendModule {
    * `socketNotificationReceived()`.
    */
   loadData(): void
+
+  /**
+   * @custom
+   * Requests the ski stats from the start of the current winter season up to today, for an instance with
+   * `display: 'ski-rides'`. In the summer season nothing is requested and the stats in memory are dropped.
+   */
+  loadSkiRides(config: ResolvedConfig): void
+
+  /**
+   * @custom
+   * Renders a `ski-rides` instance again when the age of its data ("for 4 minutter siden") is not the one last shown.
+   * Called by the age timer.
+   */
+  refreshAge(): void
 
   /**
    * @custom

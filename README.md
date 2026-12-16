@@ -72,7 +72,7 @@ var config = {
 | `requestTimeout`        | `10000`  | Milliseconds before a backend request is aborted.                                        |
 | `guestFactInterval`     | `18000`  | Milliseconds between guest fun facts (15–20 s works well).                               |
 | `cabinFactInterval`     | `45000`  | Milliseconds between cabin fun facts (30–60 s works well).                               |
-| `display`               | `full`   | `full`, `stats` (no guest or cabin facts) or `facts` (only those facts). See below.      |
+| `display`               | `full`   | `full`, `stats` (no facts), `facts` (only facts) or `ski-rides` (ski stats). See below.  |
 | `guestView`             | `true`   | Tapping a guest avatar opens a full-screen view for that guest. See below.               |
 | `guestViewTimeout`      | `60000`  | Milliseconds without touch before the guest view closes by itself.                       |
 | `guestViewFactInterval` | `7000`   | Milliseconds between the fun facts in the guest view (6–8 s works well).                 |
@@ -101,6 +101,40 @@ var config = {
 ```
 
 Each instance polls the backend and rotates the facts on its own.
+
+### Ski rides
+
+`display: 'ski-rides'` shows the ski stats of the family, from `GET /api/stats/ski-rides`. Add the module a second time
+at the same position as the cabin stats, and the ski rides appear right below the next visit:
+
+```js
+{
+  module: 'MMM-CabinStats',
+  position: 'top_right',
+  config: { apiBaseUrl: 'http://backend.example:8080', display: 'ski-rides' },
+},
+```
+
+The card has two separate lists, because they show different metrics:
+
+- **Siste skidag** (the last day with a ski ride, as "i dag", "i går" or the weekday and date like "søndag 6. des."): the skiers of that day, with avatar, first name, position and drop
+  of that day. A skier who did not ski that day is not in this list;
+- **Sesongen** (the current season): every skier of the season, with avatar, first name, position and drop of the
+  season, and the ski days ("2 skidager") with the change in ski days against the previous season (▲ more, ▼ fewer).
+
+The ski stats are fetched when the module starts and then every `updateInterval` (10 minutes by default), the same
+option as the cabin stats.
+
+Below the lists a line like "for 4 minutter siden" says when the data was fetched, like the traffic module. It is
+rendered again every minute, also between the polls.
+
+The latest day is the last day in `days` by date, and the current season is the winter season (odd `seasonId`) with the
+highest id.
+
+The season runs from 1 November to 31 May. The module asks for the window from 1 November up to and including today,
+and shows nothing, and fetches nothing, from 1 June to 31 October. It also shows nothing until someone has skied in the
+season. The avatars are fetched from `/api/guests/{guestId}/avatar` with the `apiToken`, so the token must be allowed to
+read them. The avatars are not tappable here.
 
 ### Guest view
 

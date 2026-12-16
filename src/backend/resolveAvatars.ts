@@ -47,6 +47,30 @@ export async function resolveAvatars<T extends { avatarUrl?: string | null }>(
   )
 }
 
+/**
+ * The avatar of each guest as a `data:` url, `null` for a guest whose avatar could not be loaded (including a guest
+ * without avatar). The ski stats carry no `avatarUrl`, so the url without the version parameter is used, and the
+ * images are fetched again on every request instead of cached.
+ */
+export async function fetchGuestAvatars(
+  guestIds: readonly string[],
+  options: FetchLiveStatsOptions,
+  fetchFn: typeof fetch = fetch
+): Promise<Record<string, string | null>> {
+  const entries = await Promise.all(
+    [...new Set(guestIds)].map(async (guestId): Promise<[string, string | null]> => {
+      try {
+        const url = `${options.apiBaseUrl}/api/guests/${encodeURIComponent(guestId)}/avatar`
+        return [guestId, await fetchAvatar(url, options, fetchFn)]
+      } catch (error) {
+        Log.debug(`No avatar for ${guestId}: ${error instanceof Error ? error.message : String(error)}`)
+        return [guestId, null]
+      }
+    })
+  )
+  return Object.fromEntries(entries)
+}
+
 /** {@link resolveAvatars} for every guest of the current and next reservation. */
 export async function resolveLiveStatsAvatars(
   liveStats: LiveStats,

@@ -8,6 +8,7 @@ import { deflateSync, crc32 } from 'node:zlib'
  *
  *   GET  /{scenario}/api/stats                  fixture JSON, or 503 while the scenario is switched off
  *   GET  /{scenario}/api/stats/guests/{id}     empty guest profile object (the contract has no properties yet)
+ *   GET  /{scenario}/api/stats/ski-rides?from&to  ski stats fixture, the same for every scenario
  *   GET  /{scenario}/api/guests/{id}/avatar     generated placeholder PNG
  *   POST /{scenario}/control/down | up          switch the scenario off or on (for outage tests)
  *   GET  /health                                readiness probe for Playwright `webServer`
@@ -21,6 +22,7 @@ const scenarios = {
   'not-occupied-next': 'not-occupied-next.json',
   'guest-without-avatar': 'guest-without-avatar.json',
   flaky: 'occupied-family-only.json',
+  'ski-rides': 'not-occupied-no-next.json',
 }
 
 const fixtures = new Map(
@@ -29,6 +31,7 @@ const fixtures = new Map(
     readFileSync(new URL(`../fixtures/${file}`, import.meta.url), 'utf8'),
   ])
 )
+const skiRides = readFileSync(new URL('../fixtures/ski-rides.json', import.meta.url), 'utf8')
 const disabled = new Set()
 
 /** Guest id -> guest profile fixture in `__tests__/fixtures`, the same for every scenario. */
@@ -94,6 +97,9 @@ const server = createServer((request, response) => {
   if (disabled.has(scenario)) return send(response, 503, 'text/plain', 'Switched off')
   if (request.method === 'GET' && route === '/api/stats') {
     return send(response, 200, 'application/json', fixtures.get(scenario))
+  }
+  if (request.method === 'GET' && route === '/api/stats/ski-rides') {
+    return send(response, 200, 'application/json', skiRides)
   }
   const profileMatch = request.method === 'GET' ? /^\/api\/stats\/guests\/([^/]+)$/.exec(route) : null
   if (profileMatch) {

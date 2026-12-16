@@ -38,6 +38,40 @@
 </li>
 {% endmacro %}
 
+{# One skier of the ski rides: avatar, first name, position and drop. With season, the ski days and their change against the previous season are shown under the name. #}
+{% macro skiGuest(guest, season) %}
+<li class="cabin-ski-guest">
+  <div class="cabin-avatar cabin-avatar-small">
+    <span class="cabin-avatar-initials" aria-hidden="true">{{ guest.initials }}</span>
+    {% if guest.avatarUrl %}
+    <img class="cabin-avatar-image" src="{{ guest.avatarUrl }}" alt="">
+    {% endif %}
+  </div>
+
+  <div class="cabin-ski-name">
+    <div class="medium bright">{{ guest.firstName }}</div>
+    {% if season %}
+    <div class="cabin-ski-days small dimmed">
+      {% if guest.skiDays == 1 %}{{ 'SKI_DAYS_ONE' | translate }}{% else %}{{ 'SKI_DAYS_OTHER' | translate({ count: guest.skiDays }) }}{% endif %}
+      {% if guest.comparedToPreviousSeason !== null %}
+        {% set change = guest.comparedToPreviousSeason %}
+        {% if change > 0 %}
+        <span class="cabin-ski-change cabin-ski-change-up" aria-label="{{ 'SKI_CHANGE_MORE' | translate({ count: change }) }}">▲&nbsp;{{ change }}</span>
+        {% elif change < 0 %}
+        <span class="cabin-ski-change cabin-ski-change-down" aria-label="{{ 'SKI_CHANGE_FEWER' | translate({ count: -change }) }}">▼&nbsp;{{ -change }}</span>
+        {% else %}
+        <span class="cabin-ski-change" aria-label="{{ 'SKI_CHANGE_SAME' | translate }}">=</span>
+        {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <span class="cabin-ski-position bright{% if guest.position == 1 %} cabin-ski-position-first{% endif %}" aria-label="{{ 'SKI_POSITION' | translate({ position: guest.position }) }}">#{{ guest.position }}</span>
+  <span class="cabin-ski-value bright">{{ guest.dropheight }}<span class="cabin-ski-unit">&nbsp;m</span></span>
+</li>
+{% endmacro %}
+
 {# The parts of a fact: numbers and guest names are highlighted. The parts hold their own spaces, so keep this on one line. #}
 {% macro factText(fact) %}{% for part in fact.segments %}{% if part.kind == 'text' %}{{ part.text }}{% else %}<span class="cabin-highlight cabin-highlight-{{ part.kind }}">{{ part.text }}</span>{% endif %}{% endfor %}{% endmacro %}
 
@@ -74,6 +108,43 @@
     {% endif %}
     {% if cabinFact %}
     <p class="cabin-fact cabin-fact-cabin thin large bright">{{ factText(cabinFact) }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+
+{# --- Ski rides of the family (display: 'ski-rides') --- #}
+{% elif display == 'ski-rides' %}
+  {% if skiRides %}
+  <section class="cabin-stats cabin-ski" aria-label="{{ 'SKI_REGION_LABEL' | translate }}">
+    <h2 class="cabin-heading large light bright">{{ 'SKI_HEADING' | translate }}</h2>
+
+    {# The two lists show different metrics and are never combined: the latest ski day, and the season. #}
+    {% if skiRides.dayGuests.length %}
+    <section class="cabin-ski-section" aria-label="{{ 'SKI_DAY_HEADING' | translate({ day: skiRides.latestDayLabel }) }}">
+      <h3 class="cabin-ski-heading small">{{ 'SKI_DAY_HEADING' | translate({ day: skiRides.latestDayLabel }) }}</h3>
+      <ul class="cabin-ski-guests">
+        {% for guest in skiRides.dayGuests %}{{ skiGuest(guest) }}{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="cabin-ski-section" aria-label="{{ 'SKI_SEASON_HEADING' | translate({ name: skiRides.seasonName }) }}">
+      <h3 class="cabin-ski-heading small">{{ 'SKI_SEASON_HEADING' | translate({ name: skiRides.seasonName }) }}</h3>
+      <ul class="cabin-ski-guests">
+        {% for guest in skiRides.seasonGuests %}{{ skiGuest(guest, true) }}{% endfor %}
+      </ul>
+    </section>
+
+    {# How long ago the data was fetched, like the traffic module. #}
+    {% if updated %}
+    <p class="cabin-ski-updated small">
+      {% if updated.unit == 'now' %}{{ 'AGE_NOW' | translate }}
+      {% elif updated.unit == 'minute' %}{% if updated.count == 1 %}{{ 'AGE_MINUTE_ONE' | translate }}{% else %}{{ 'AGE_MINUTE_OTHER' | translate({ count: updated.count }) }}{% endif %}
+      {% elif updated.unit == 'hour' %}{% if updated.count == 1 %}{{ 'AGE_HOUR_ONE' | translate }}{% else %}{{ 'AGE_HOUR_OTHER' | translate({ count: updated.count }) }}{% endif %}
+      {% else %}{% if updated.count == 1 %}{{ 'AGE_DAY_ONE' | translate }}{% else %}{{ 'AGE_DAY_OTHER' | translate({ count: updated.count }) }}{% endif %}
+      {% endif %}
+    </p>
     {% endif %}
   </section>
   {% endif %}

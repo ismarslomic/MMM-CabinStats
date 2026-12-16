@@ -1,7 +1,7 @@
 /** Which parts of the module an instance renders. */
-export type Display = 'full' | 'stats' | 'facts'
+export type Display = 'full' | 'stats' | 'facts' | 'ski-rides'
 
-export const displays: readonly Display[] = ['full', 'stats', 'facts']
+export const displays: readonly Display[] = ['full', 'stats', 'facts', 'ski-rides']
 
 /** Module configuration, set per instance in the `config` section of `config.js`. */
 export type Config = {
@@ -22,7 +22,8 @@ export type Config = {
   cabinFactInterval: number
   /**
    * What this instance renders: `full` everything, `stats` everything except the guest and cabin facts, `facts` only
-   * the guest and cabin facts. Use two instances at different positions to place the facts elsewhere.
+   * the guest and cabin facts, `ski-rides` only the ski stats of the family (winter season, from `GET /api/stats/ski-rides`).
+   * Use two instances to place the facts or the ski stats elsewhere, or below the cabin stats.
    */
   display: Display
   /** Open a full-screen stats view for a guest when the avatar is tapped. */
