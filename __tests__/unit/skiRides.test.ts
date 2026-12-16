@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { buildSkiRidesView, formatDropHeight } from '../../src/frontend/skiRides'
+import { buildSkiRidesView, formatDropHeight, seasonNavigation } from '../../src/frontend/skiRides'
 import { buildViewModel } from '../../src/frontend/viewModel'
 import { defaultConfig } from '../../src/types/Config'
 import { isSkiRideStats, SkiRideStats } from '../../src/types/SkiRideStats'
 import fixture from '../fixtures/ski-rides.json'
+import previousSeason from '../fixtures/ski-rides-2025.json'
 
 const stats = fixture as unknown as SkiRideStats
 const avatars = { 'guest-1': 'data:image/jpeg;base64,AQID' }
@@ -191,5 +192,57 @@ describe('isSkiRideStats season figures', () => {
   test('rejects a season figure that is a plain number (the old shape)', () => {
     const entry = { ...fixture.seasons[0].entries[0], skiDays: 2 }
     expect(isSkiRideStats({ ...fixture, seasons: [{ ...fixture.seasons[0], entries: [entry] }] })).toBe(false)
+  })
+})
+
+describe('browsing the seasons', () => {
+  const older = previousSeason as unknown as SkiRideStats
+  const browse = { seasons: { 2025: older }, viewedYear: 2025 }
+
+  test('the current season has a previous season to go to, because the backend compares with it, and no next', () => {
+    expect(seasonNavigation(stats)).toEqual({
+      shownYear: 2026,
+      currentYear: 2026,
+      canGoPrevious: true,
+      canGoNext: false,
+    })
+    expect(buildSkiRidesView(stats, avatars)?.seasonNavigation).toEqual({
+      canGoPrevious: true,
+      canGoNext: false,
+      loading: false,
+    })
+  })
+
+  test('has no previous season to go to when the backend leaves the comparison out', () => {
+    const entries = stats.seasons[0].entries.map((entry) => ({ ...entry, skiDays: { current: 2, previous: null } }))
+    const first = { ...stats, seasons: [{ ...stats.seasons[0], entries }] }
+    expect(seasonNavigation(first)?.canGoPrevious).toBe(false)
+  })
+
+  test('shows the season that was browsed to, from its own stats, and can go next but not previous', () => {
+    expect(seasonNavigation(stats, browse)).toEqual({
+      shownYear: 2025,
+      currentYear: 2026,
+      canGoPrevious: false,
+      canGoNext: true,
+    })
+    const view = buildSkiRidesView(stats, avatars, browse)
+    expect(view?.seasonName).toBe('2025/2026')
+    expect(view?.seasonGuests[0]).toMatchObject({ firstName: 'Anna', skiDays: 22, comparedToPreviousSeason: null })
+    expect(view?.seasonNavigation).toMatchObject({ canGoPrevious: false, canGoNext: true })
+  })
+
+  test('keeps the latest ski day while browsing', () => {
+    const current = buildSkiRidesView(stats, avatars)
+    expect(buildSkiRidesView(stats, avatars, browse)).toMatchObject({
+      latestDay: current?.latestDay,
+      dayGuests: current?.dayGuests,
+    })
+  })
+
+  test('shows the current season while the browsed season is not loaded, and passes on the loading flag', () => {
+    const view = buildSkiRidesView(stats, avatars, { seasons: {}, viewedYear: 2025, loading: true })
+    expect(view?.seasonName).toBe('2026/2027')
+    expect(view?.seasonNavigation.loading).toBe(true)
   })
 })

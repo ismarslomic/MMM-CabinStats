@@ -125,8 +125,15 @@ The card has two separate lists, because they show different metrics:
 The ski stats are fetched when the module starts and then every `updateInterval` (10 minutes by default), the same
 option as the cabin stats.
 
-Below the lists a line like "for 4 minutter siden" says when the data was fetched, like the traffic module. It is
-rendered again every minute, also between the polls.
+Below the lists a line like "for 4 minutter siden" says when the data was fetched, like the traffic module. The age is
+counted with the clock of the browser from when the data arrived, and the text is updated as soon as it changes.
+
+**Earlier seasons.** Two round glass buttons in the top-right corner of the season card (made for a touchscreen) step
+to the previous and the next season. The backend allows a window of at most 366 days, so a season is fetched when it is
+first opened (1 November up to 1 June) and kept, so going back to it needs no request. A button is hidden when there is
+no season to go to: the previous season exists when the backend compares the shown season with it (`skiDays.previous`
+is not `null`), and the next one exists as long as the shown season is not the current one. "Siste skidag" always stays
+the latest ski day. After a minute without a tap the card returns to the current season.
 
 The latest day is the last day in `days` by date, and the current season is the winter season (odd `seasonId`) with the
 highest id.

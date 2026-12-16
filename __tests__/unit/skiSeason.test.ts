@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isSkiSeason, skiSeasonWindow } from '../../src/frontend/skiSeason'
+import { isSkiSeason, seasonStartYear, seasonWindow, skiSeasonWindow } from '../../src/frontend/skiSeason'
 
 describe('isSkiSeason', () => {
   test.each([
@@ -32,5 +32,26 @@ describe('skiSeasonWindow', () => {
   test('is null in the summer season', () => {
     expect(skiSeasonWindow(new Date('2027-06-01T00:00:00'))).toBeNull()
     expect(skiSeasonWindow(new Date('2026-10-31T23:59:00'))).toBeNull()
+  })
+})
+
+describe('seasonWindow', () => {
+  test('is one whole winter season, within the 366 days the backend allows', () => {
+    const window = seasonWindow(2025)
+    expect(window).toEqual({ from: '2025-11-01', to: '2026-06-01' })
+    const days = (Date.parse(window.to) - Date.parse(window.from)) / 86_400_000
+    expect(days).toBeLessThanOrEqual(366)
+  })
+})
+
+describe('seasonStartYear', () => {
+  test.each([
+    ['2026/2027', 2026],
+    ['2025/2026', 2025],
+    ['2027', null],
+    ['Sommer 2027', null],
+    ['', null],
+  ])('%s starts in %s', (name, expected) => {
+    expect(seasonStartYear(name)).toBe(expected)
   })
 })

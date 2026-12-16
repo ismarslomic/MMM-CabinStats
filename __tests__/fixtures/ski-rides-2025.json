@@ -1,0 +1,159 @@
+{
+  "from": "2025-11-01",
+  "to": "2026-06-01",
+  "days": [],
+  "weeks": [],
+  "seasons": [
+    {
+      "seasonId": 29,
+      "name": "2025/2026",
+      "type": "Winter",
+      "entries": [
+        {
+          "guestId": "guest-1",
+          "firstName": "Anna",
+          "lastName": "Testesen",
+          "dropHeight": {
+            "current": 45225,
+            "previous": null,
+            "diff": null
+          },
+          "position": {
+            "current": 1,
+            "previous": null,
+            "diff": null
+          },
+          "skiDays": {
+            "current": 22,
+            "previous": null,
+            "diff": null
+          },
+          "avgDropHeightPerSkiDay": 2613,
+          "maxDropHeightInDay": {
+            "date": "2026-01-10",
+            "dropHeight": 3682
+          },
+          "avgSkiDaysPerMonth": 2,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          }
+        },
+        {
+          "guestId": "guest-2",
+          "firstName": "Bjørn",
+          "lastName": "Testesen",
+          "dropHeight": {
+            "current": 45205,
+            "previous": null,
+            "diff": null
+          },
+          "position": {
+            "current": 2,
+            "previous": null,
+            "diff": null
+          },
+          "skiDays": {
+            "current": 22,
+            "previous": null,
+            "diff": null
+          },
+          "avgDropHeightPerSkiDay": 2603,
+          "maxDropHeightInDay": {
+            "date": "2026-01-10",
+            "dropHeight": 3682
+          },
+          "avgSkiDaysPerMonth": 2,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 2
+          }
+        },
+        {
+          "guestId": "guest-3",
+          "firstName": "Carl",
+          "lastName": "Testesen",
+          "dropHeight": {
+            "current": 43682,
+            "previous": null,
+            "diff": null
+          },
+          "position": {
+            "current": 3,
+            "previous": null,
+            "diff": null
+          },
+          "skiDays": {
+            "current": 21,
+            "previous": null,
+            "diff": null
+          },
+          "avgDropHeightPerSkiDay": 3682,
+          "maxDropHeightInDay": {
+            "date": "2026-01-10",
+            "dropHeight": 3682
+          },
+          "avgSkiDaysPerMonth": 1,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          }
+        },
+        {
+          "guestId": "guest-4",
+          "firstName": "Dora",
+          "lastName": "Eksempel",
+          "dropHeight": {
+            "current": 41678,
+            "previous": null,
+            "diff": null
+          },
+          "position": {
+            "current": 4,
+            "previous": null,
+            "diff": null
+          },
+          "skiDays": {
+            "current": 21,
+            "previous": null,
+            "diff": null
+          },
+          "avgDropHeightPerSkiDay": 1678,
+          "maxDropHeightInDay": {
+            "date": "2026-01-10",
+            "dropHeight": 1678
+          },
+          "avgSkiDaysPerMonth": 1,
+          "monthMostSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          },
+          "monthFewestSkiDays": {
+            "monthNumber": 12,
+            "monthName": "December",
+            "skiDays": 1
+          }
+        }
+      ]
+    }
+  ]
+}

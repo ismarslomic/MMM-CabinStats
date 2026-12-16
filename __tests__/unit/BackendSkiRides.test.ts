@@ -61,6 +61,23 @@ describe('Backend ski rides', () => {
     })
   })
 
+  test('passes the season the window was asked for back, so the frontend knows what arrived', async () => {
+    helper.socketNotificationReceived(SocketNotification.SKI_RIDES_REQUEST, {
+      ...request,
+      from: '2025-11-01',
+      to: '2026-06-01',
+      seasonStartYear: 2025,
+    })
+    await flush()
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://backend.example:8080/api/stats/ski-rides?from=2025-11-01&to=2026-06-01'
+    )
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      SocketNotification.SKI_RIDES_RESPONSE,
+      expect.objectContaining({ seasonStartYear: 2025 })
+    )
+  })
+
   test.each([
     null,
     {},

@@ -62,6 +62,8 @@ export type SkiRidesRequest = LiveStatsRequest & {
   from: string
   /** Day after the last day of the window (exclusive), `yyyy-MM-dd`. */
   to: string
+  /** The year of the winter season the window is for, when the user browsed to a season. The response echoes it. */
+  seasonStartYear?: number
 }
 
 /** Socket payload sent from the node helper to the frontend with the validated ski stats. */
@@ -74,6 +76,8 @@ export type SkiRidesResponse = {
   avatars: Record<string, string | null>
   /** When the stats were fetched, as a Unix timestamp in milliseconds. */
   fetchedAt: number
+  /** The `seasonStartYear` of the request, `undefined` for the poll of the current season. */
+  seasonStartYear?: number
 }
 
 /** Socket payload sent from the node helper to the frontend when the ski stats could not be fetched. */
@@ -141,7 +145,10 @@ export function isSkiRidesRequest(payload: unknown): payload is SkiRidesRequest 
     'from' in payload &&
     isIsoDate(payload.from) &&
     'to' in payload &&
-    isIsoDate(payload.to)
+    isIsoDate(payload.to) &&
+    (!('seasonStartYear' in payload) ||
+      payload.seasonStartYear === undefined ||
+      Number.isInteger(payload.seasonStartYear))
   )
 }
 
@@ -154,6 +161,7 @@ export function isSkiRidesResponse(payload: unknown): payload is SkiRidesRespons
     Number.isFinite(payload.fetchedAt) &&
     isRecord(payload.avatars) &&
     Object.values(payload.avatars).every((avatar) => avatar === null || typeof avatar === 'string') &&
+    (payload.seasonStartYear === undefined || Number.isInteger(payload.seasonStartYear)) &&
     isSkiRideStats(payload.skiRideStats)
   )
 }

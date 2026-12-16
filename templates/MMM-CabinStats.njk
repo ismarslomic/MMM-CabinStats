@@ -130,7 +130,21 @@
     {% endif %}
 
     <section class="cabin-ski-section" aria-label="{{ 'SKI_SEASON_HEADING' | translate({ name: skiRides.seasonName }) }}">
-      <h3 class="cabin-ski-heading small">{{ 'SKI_SEASON_HEADING' | translate({ name: skiRides.seasonName }) }}</h3>
+      <div class="cabin-ski-heading-row">
+        <h3 class="cabin-ski-heading small">{{ 'SKI_SEASON_HEADING' | translate({ name: skiRides.seasonName }) }}</h3>
+        {# Touch buttons to browse the stored seasons. A button without a season to go to is hidden, but keeps its place. #}
+        {% set nav = skiRides.seasonNavigation %}
+        {% if nav.canGoPrevious or nav.canGoNext %}
+        <div class="cabin-ski-nav" role="group" aria-label="{{ 'SKI_SEASON_NAV' | translate }}"{% if nav.loading %} aria-busy="true"{% endif %}>
+          <button type="button" class="cabin-ski-nav-button{% if not nav.canGoPrevious %} cabin-ski-nav-button-hidden{% endif %}" data-cabin-season-step="-1" aria-label="{{ 'SKI_SEASON_PREVIOUS' | translate }}"{% if not nav.canGoPrevious or nav.loading %} disabled{% endif %}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+          </button>
+          <button type="button" class="cabin-ski-nav-button{% if not nav.canGoNext %} cabin-ski-nav-button-hidden{% endif %}" data-cabin-season-step="1" aria-label="{{ 'SKI_SEASON_NEXT' | translate }}"{% if not nav.canGoNext or nav.loading %} disabled{% endif %}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+          </button>
+        </div>
+        {% endif %}
+      </div>
       <ul class="cabin-ski-guests">
         {% for guest in skiRides.seasonGuests %}{{ skiGuest(guest, true) }}{% endfor %}
       </ul>

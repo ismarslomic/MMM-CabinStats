@@ -23,6 +23,12 @@ export type FrontendState = {
   skiRideStats?: SkiRideStats
   /** Avatars of the guests in `skiRideStats` as `data:` urls, `null` when a guest has none. */
   skiRideAvatars?: Record<string, string | null>
+  /** The stats of the seasons the user browsed to, by the year the season starts in. Loaded when first opened. */
+  skiSeasons?: Record<number, SkiRideStats>
+  /** The year of the season shown instead of the current one, `undefined` for the current season. */
+  viewedSeasonYear?: number
+  /** A season is being loaded after the user pressed a season button. */
+  skiSeasonLoading?: boolean
   /** The age of the ski stats as last rendered, so a new render is only needed when it changes. */
   renderedAge?: Age
 }
@@ -106,6 +112,12 @@ export interface FrontendModule {
    * changed, so "4 minutes ago" stays right.
    */
   ageTimer?: ReturnType<typeof setInterval>
+
+  /**
+   * @custom
+   * Handle of the timer that brings a `ski-rides` instance back to the current season after a while without touch.
+   */
+  seasonResetTimer?: ReturnType<typeof setTimeout>
 
   /**
    * @custom
@@ -275,6 +287,18 @@ export interface FrontendModule {
    * Called by the age timer.
    */
   refreshAge(): void
+
+  /**
+   * @custom
+   * Shows the previous (-1) or next (1) season of a `ski-rides` instance, loading it first when it was not opened before.
+   */
+  stepSeason(step: -1 | 1): void
+
+  /**
+   * @custom
+   * Starts the timer that brings a `ski-rides` instance back to the current season after a while without touch.
+   */
+  startSeasonReset(): void
 
   /**
    * @custom

@@ -3,6 +3,7 @@ import { FrontendModule } from '../../src/types/FrontendModule'
 import { defaultConfig } from '../../src/types/Config'
 import { MM2ModuleHelper } from './mocks/module'
 import skiRides from '../fixtures/ski-rides.json'
+import previousSeason from '../fixtures/ski-rides-2025.json'
 
 const mockModuleRegister = vi.fn()
 const moduleMock: MM2ModuleHelper = { register: mockModuleRegister }
@@ -188,5 +189,125 @@ describe('Frontend display ski-rides', () => {
     expect(sendSocketNotificationMock).not.toHaveBeenCalledWith('SKI_RIDES_REQUEST', expect.anything())
     expect(instance.getTemplateData().view).toBe('empty')
     expect(instance.updateDom).toHaveBeenCalledExactlyOnceWith(1000)
+  })
+
+  describe('season buttons', () => {
+    const olderResponse = () => ({
+      ...response(),
+      skiRideStats: previousSeason,
+      avatars: { 'guest-1': 'data:image/jpeg;base64,AQID', 'guest-9': 'data:image/jpeg;base64,BAUG' },
+      seasonStartYear: 2025,
+    })
+
+    function started() {
+      const instance = register()
+      instance.start()
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+      vi.mocked(instance.updateDom).mockClear()
+      sendSocketNotificationMock.mockClear()
+      return instance
+    }
+
+    it('asks for the whole previous season, and waits with the buttons until it arrives', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+
+      expect(sendSocketNotificationMock).toHaveBeenCalledExactlyOnceWith('SKI_RIDES_REQUEST', {
+        identifier: 'module_1',
+        config: instance.config,
+        from: '2025-11-01',
+        to: '2026-06-01',
+        seasonStartYear: 2025,
+      })
+      expect(instance.getTemplateData().skiRides?.seasonNavigation.loading).toBe(true)
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2026/2027')
+
+      // A second tap while it loads does nothing.
+      instance.stepSeason(-1)
+      expect(sendSocketNotificationMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the season when it arrives, and keeps the age of the current season and the avatars', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', olderResponse())
+
+      const data = instance.getTemplateData()
+      expect(data.skiRides?.seasonName).toBe('2025/2026')
+      expect(data.skiRides?.seasonNavigation).toEqual({ canGoPrevious: false, canGoNext: true, loading: false })
+      // The latest ski day is still the one of the current season.
+      expect(data.skiRides?.latestDay).toBe('2026-12-06')
+      expect(instance.state?.skiRideAvatars).toMatchObject({
+        'guest-1': expect.any(String),
+        'guest-9': expect.any(String),
+      })
+      expect(instance.state?.skiRideStats).toBe(skiRides)
+    })
+
+    it('goes back to the current season without a request, and opens the older season again from memory', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', olderResponse())
+      sendSocketNotificationMock.mockClear()
+
+      instance.stepSeason(1)
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2026/2027')
+      instance.stepSeason(-1)
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2025/2026')
+      expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+    })
+
+    it('does not step to a season that does not exist', () => {
+      const instance = started()
+      instance.stepSeason(1)
+      expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+      expect(instance.updateDom).not.toHaveBeenCalled()
+
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', olderResponse())
+      sendSocketNotificationMock.mockClear()
+      instance.stepSeason(-1)
+      expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+    })
+
+    it('returns to the current season after a minute without a touch', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', olderResponse())
+      vi.mocked(instance.updateDom).mockClear()
+
+      vi.advanceTimersByTime(59_000)
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2025/2026')
+      vi.advanceTimersByTime(1_000)
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2026/2027')
+      // With the animation of the module, like any other change of season.
+      expect(instance.updateDom).toHaveBeenCalledWith(1000)
+    })
+
+    it('does not touch the season shown when the current season is polled again', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', olderResponse())
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2025/2026')
+    })
+
+    it('lets the buttons work again when the season could not be loaded', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_ERROR', { identifier: 'module_1', message: 'status 500' })
+      expect(instance.getTemplateData().skiRides?.seasonNavigation.loading).toBe(false)
+      expect(instance.getTemplateData().skiRides?.seasonName).toBe('2026/2027')
+    })
+
+    it('forgets the browsed seasons when the summer season begins', () => {
+      const instance = started()
+      instance.stepSeason(-1)
+      instance.socketNotificationReceived('SKI_RIDES_RESPONSE', olderResponse())
+      vi.setSystemTime(new Date('2027-06-01T08:00:00'))
+      instance.loadData()
+      expect(instance.state?.skiSeasons).toBeUndefined()
+      expect(instance.state?.viewedSeasonYear).toBeUndefined()
+    })
   })
 })

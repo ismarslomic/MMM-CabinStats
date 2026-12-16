@@ -677,6 +677,8 @@ describe('Frontend', () => {
         }
         closest(selector: string) {
           if (selector === '[data-cabin-guest-id]') return this.guestId === undefined ? null : this
+          // An avatar is not inside a season button.
+          if (selector === '[data-cabin-season-step]') return null
           return { id: this.moduleId }
         }
       }

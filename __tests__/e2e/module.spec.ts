@@ -382,6 +382,42 @@ test.describe('MMM-CabinStats ski rides', () => {
       )
     })
 
+    test('browses to the previous season and back with the buttons in the corner of the season card', async ({
+      page,
+    }) => {
+      await expect(skiRides(page)).toBeVisible()
+      // The instances of the test page overlap at this size: hide the others so the tap reaches the button, as on a
+      // real mirror where the modules do not cover each other.
+      await page.locator('.module').evaluateAll((modules) => {
+        for (const module of modules) {
+          if (!module.querySelector('.cabin-ski')) (module as HTMLElement).style.display = 'none'
+        }
+      })
+      const view = skiRides(page)
+      const previous = view.getByRole('button', { name: 'Forrige sesong' })
+      const next = view.getByRole('button', { name: 'Neste sesong' })
+
+      // The current season has a previous one (the backend compares with it), and no next.
+      await expect(previous).toBeEnabled()
+      await expect(next).toBeHidden()
+
+      await previous.click()
+      const season = view.getByRole('region', { name: 'Sesongen 2025/2026' }).getByRole('listitem')
+      await expect(season).toHaveCount(4)
+      await expect(season.nth(0)).toContainText('Anna')
+      await expect(season.nth(0)).toContainText('22 skidager')
+      // The season before has no previous season of its own, so only the way back is left.
+      await expect(previous).toBeHidden()
+      await expect(next).toBeEnabled()
+      // The latest ski day does not follow the browsing.
+      await expect(view.getByRole('region', { name: 'Siste skidag søndag 6. des.' })).toBeVisible()
+
+      await next.click()
+      await expect(view.getByRole('region', { name: 'Sesongen 2026/2027' })).toBeVisible()
+      await expect(previous).toBeEnabled()
+      await expect(next).toBeHidden()
+    })
+
     test('loads the avatar photos from the backend', async ({ page }) => {
       const images = skiRides(page).locator('img.cabin-avatar-image')
       await expect(images).toHaveCount(6)

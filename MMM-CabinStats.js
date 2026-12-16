@@ -335,6 +335,7 @@
             Number.isFinite(payload.fetchedAt) &&
             isRecord(payload.avatars) &&
             Object.values(payload.avatars).every((avatar) => avatar === null || typeof avatar === 'string') &&
+            (payload.seasonStartYear === undefined || Number.isInteger(payload.seasonStartYear)) &&
             isSkiRideStats(payload.skiRideStats));
     }
     /** Type guard for {@link SkiRidesError}. */
@@ -413,6 +414,42 @@
         return length > 0 ? Math.max(0, Math.min(index, length - 1)) : 0;
     }
 
+    /** First month of the winter season (November). */
+    const seasonStartMonth = 11;
+    /** Last month of the winter season (May). */
+    const seasonEndMonth = 5;
+    /** The date in the local time zone of the mirror as `yyyy-MM-dd`. */
+    function isoDate(date) {
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${date.getFullYear()}-${month}-${day}`;
+    }
+    /** True from 1 November to 31 May. The ski stats are not shown or fetched in the summer season. */
+    function isSkiSeason(today) {
+        const month = today.getMonth() + 1;
+        return month >= seasonStartMonth || month <= seasonEndMonth;
+    }
+    /**
+     * The window from the start of the current winter season (1 November) up to and including today, `null` in the
+     * summer. The totals of a season count the whole season, so this window is enough for the current season.
+     */
+    function skiSeasonWindow(today) {
+        if (!isSkiSeason(today))
+            return null;
+        const startYear = today.getMonth() + 1 >= seasonStartMonth ? today.getFullYear() : today.getFullYear() - 1;
+        const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        return { from: `${startYear}-${String(seasonStartMonth).padStart(2, '0')}-01`, to: isoDate(tomorrow) };
+    }
+    /** The window of one whole winter season, 1 November up to 1 June (exclusive): well within the 366 days the backend allows. */
+    function seasonWindow(startYear) {
+        return { from: `${startYear}-11-01`, to: `${startYear + 1}-06-01` };
+    }
+    /** The year a winter season starts in, from its name (`2026/2027` is 2026). `null` for a name that is not a season. */
+    function seasonStartYear(name) {
+        const match = /^(\d{4})\/\d{4}$/.exec(name);
+        return match ? Number(match[1]) : null;
+    }
+
     /** A no-break space, so a number and its unit never wrap apart. */
     const nbsp = String.fromCharCode(0xa0);
     /** `5205` as `5 205` (no-break spaces as thousands separator). The unit is added by the template. */
@@ -427,6 +464,38 @@
             .filter((season) => season.seasonId % 2 === 1)
             .sort((a, b) => a.seasonId - b.seasonId)
             .at(-1);
+    }
+    /** The winter season that starts in the year, `undefined` when the stats have none. */
+    function seasonOfYear(stats, year) {
+        return stats?.seasons.find((season) => season.seasonId % 2 === 1 && seasonStartYear(season.name) === year);
+    }
+    /** The season to show: the one the user browsed to when its stats are loaded, otherwise the current season. */
+    function shownSeason(stats, browse) {
+        const current = currentSeason(stats.seasons);
+        if (browse?.viewedYear === undefined)
+            return current;
+        return seasonOfYear(browse.seasons[browse.viewedYear], browse.viewedYear) ?? current;
+    }
+    /**
+     * Where the shown season is among the seasons. The backend compares every season with the one before it, and leaves
+     * that comparison out when no day of the previous season is stored: that is how we know whether there is one to go to.
+     * `null` when the stats have no season with a name to place.
+     */
+    function seasonNavigation(stats, browse) {
+        if (!stats)
+            return null;
+        const current = currentSeason(stats.seasons);
+        const shown = shownSeason(stats, browse);
+        const currentYear = current ? seasonStartYear(current.name) : null;
+        const shownYear = shown ? seasonStartYear(shown.name) : null;
+        if (!shown || currentYear === null || shownYear === null)
+            return null;
+        return {
+            shownYear,
+            currentYear,
+            canGoPrevious: shown.entries.some((entry) => entry.skiDays.previous != null),
+            canGoNext: shownYear < currentYear,
+        };
     }
     /** The latest day with at least one ski ride, `undefined` when there is none. */
     function latestDay(stats) {
@@ -459,14 +528,18 @@
     }
     /**
      * Builds what the ski rides section renders: the skiers of the latest ski day, and the skiers of the current season
-     * with their ski days. `null` when the stats have no current season or nobody skied in it.
+     * with their ski days. The season is the one the user browsed to, if loaded. `null` when the stats have no current
+     * season or nobody skied in it.
      */
-    function buildSkiRidesView(stats, avatars) {
+    function buildSkiRidesView(stats, avatars, browse) {
         if (!stats)
             return null;
-        const season = currentSeason(stats.seasons);
-        if (!season || season.entries.length === 0)
+        // Nothing to show, and no buttons, when nobody skied in the current season.
+        const current = currentSeason(stats.seasons);
+        if (!current || current.entries.length === 0)
             return null;
+        const season = shownSeason(stats, browse) ?? current;
+        const navigation = seasonNavigation(stats, browse);
         const day = latestDay(stats);
         return {
             latestDay: day?.date ?? null,
@@ -479,34 +552,12 @@
             seasonGuests: [...season.entries]
                 .sort(byPosition((entry) => entry.position.current))
                 .map((entry) => toSeasonGuestView(entry, avatars)),
+            seasonNavigation: {
+                canGoPrevious: navigation?.canGoPrevious ?? false,
+                canGoNext: navigation?.canGoNext ?? false,
+                loading: browse?.loading ?? false,
+            },
         };
-    }
-
-    /** First month of the winter season (November). */
-    const seasonStartMonth = 11;
-    /** Last month of the winter season (May). */
-    const seasonEndMonth = 5;
-    /** The date in the local time zone of the mirror as `yyyy-MM-dd`. */
-    function isoDate(date) {
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${date.getFullYear()}-${month}-${day}`;
-    }
-    /** True from 1 November to 31 May. The ski stats are not shown or fetched in the summer season. */
-    function isSkiSeason(today) {
-        const month = today.getMonth() + 1;
-        return month >= seasonStartMonth || month <= seasonEndMonth;
-    }
-    /**
-     * The window from the start of the current winter season (1 November) up to and including today, `null` in the
-     * summer. The totals of a season count the whole season, so this window is enough for the current season.
-     */
-    function skiSeasonWindow(today) {
-        if (!isSkiSeason(today))
-            return null;
-        const startYear = today.getMonth() + 1 >= seasonStartMonth ? today.getFullYear() : today.getFullYear() - 1;
-        const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-        return { from: `${startYear}-${String(seasonStartMonth).padStart(2, '0')}-01`, to: isoDate(tomorrow) };
     }
 
     const minute = 60_000;
@@ -569,14 +620,14 @@
         };
     }
     /** Builds the template data from the config, the latest stats and the rotation indices. */
-    function buildViewModel({ config, liveStats, guestFactIndex, cabinFactIndex, skiRideStats, skiRideAvatars = {}, fetchedAt, today = new Date(), }) {
+    function buildViewModel({ config, liveStats, guestFactIndex, cabinFactIndex, skiRideStats, skiRideAvatars = {}, seasonBrowse, fetchedAt, today = new Date(), }) {
         const { animationSpeed, display } = config;
         const apiBaseUrl = normaliseApiBaseUrl(config.apiBaseUrl);
         if (apiBaseUrl === undefined)
             return emptyViewModel('config-error', display, animationSpeed);
         if (display === 'ski-rides') {
             // Not shown in the summer season, also when old stats are still in memory.
-            const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars) : null;
+            const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars, seasonBrowse) : null;
             const updated = skiRides && fetchedAt !== undefined ? ageSince(fetchedAt, today.getTime()) : null;
             return { ...emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed), skiRides, updated };
         }
@@ -935,6 +986,8 @@
      * and the instance is only rendered again when the text changes.
      */
     const ageCheckInterval = 10_000;
+    /** How long a `ski-rides` instance stays on an older season without a touch before it returns to the current one, in milliseconds. */
+    const seasonResetDelay = 60_000;
     const frontendModule = {
         defaults: defaultConfig,
         guestViewRenderCount: 0,
@@ -959,13 +1012,19 @@
             // The avatars are re-created on every render, so one delegated listener on the document serves them all.
             if (notification === 'DOM_OBJECTS_CREATED' && !this.documentClickHandler) {
                 this.documentClickHandler = (event) => {
-                    const avatar = event.target instanceof Element ? event.target.closest('[data-cabin-guest-id]') : null;
-                    // Several instances share the page: only react to the avatars of this one.
-                    if (avatar?.closest('.module')?.id !== this.identifier)
+                    const target = event.target instanceof Element ? event.target : null;
+                    const avatar = target?.closest('[data-cabin-guest-id]') ?? null;
+                    // Several instances share the page: only react to the avatars and buttons of this one.
+                    if (avatar?.closest('.module')?.id === this.identifier) {
+                        const guestId = avatar.dataset.cabinGuestId;
+                        if (guestId)
+                            this.openGuestView(guestId);
                         return;
-                    const guestId = avatar.dataset.cabinGuestId;
-                    if (guestId)
-                        this.openGuestView(guestId);
+                    }
+                    const button = target?.closest('[data-cabin-season-step]') ?? null;
+                    if (button?.closest('.module')?.id === this.identifier) {
+                        this.stepSeason(button.dataset.cabinSeasonStep === '-1' ? -1 : 1);
+                    }
                 };
                 document.addEventListener('click', this.documentClickHandler);
             }
@@ -985,6 +1044,11 @@
                 cabinFactIndex: this.state?.cabinFactIndex ?? 0,
                 skiRideStats: this.state?.skiRideStats,
                 skiRideAvatars: this.state?.skiRideAvatars,
+                seasonBrowse: {
+                    seasons: this.state?.skiSeasons ?? {},
+                    viewedYear: this.state?.viewedSeasonYear,
+                    loading: this.state?.skiSeasonLoading,
+                },
                 fetchedAt: this.state?.fetchedAt,
                 today,
             });
@@ -1057,17 +1121,35 @@
                 }
                 Log__namespace.debug(`${this.name} received ski rides fetched at ${payload.fetchedAt}`);
                 const previous = this.state;
-                this.state = {
-                    guestFactIndex: 0,
-                    cabinFactIndex: 0,
-                    ...previous,
-                    skiRideStats: payload.skiRideStats,
-                    skiRideAvatars: payload.avatars,
-                    // The age is counted with the clock of the browser, from when the data arrived. The helper may run on another
-                    // machine whose clock differs, and the data is only a few milliseconds old when it arrives.
-                    fetchedAt: Date.now(),
-                };
-                this.updateDom(resolveConfig(this.config).animationSpeed);
+                // The avatars of the seasons the user browsed to are kept: other guests may have skied in them.
+                const skiRideAvatars = { ...previous?.skiRideAvatars, ...payload.avatars };
+                if (payload.seasonStartYear === undefined) {
+                    this.state = {
+                        guestFactIndex: 0,
+                        cabinFactIndex: 0,
+                        ...previous,
+                        skiRideStats: payload.skiRideStats,
+                        skiRideAvatars,
+                        // The age is counted with the clock of the browser, from when the data arrived. The helper may run on another
+                        // machine whose clock differs, and the data is only a few milliseconds old when it arrives.
+                        fetchedAt: Date.now(),
+                    };
+                }
+                else {
+                    // A season the user asked for: it is shown now, and kept so a second visit needs no request. It does not say
+                    // anything about how fresh the current season is, so the age line stays.
+                    this.state = {
+                        guestFactIndex: 0,
+                        cabinFactIndex: 0,
+                        ...previous,
+                        skiRideAvatars,
+                        skiSeasons: { ...previous?.skiSeasons, [payload.seasonStartYear]: payload.skiRideStats },
+                        viewedSeasonYear: payload.seasonStartYear,
+                        skiSeasonLoading: false,
+                    };
+                    this.startSeasonReset();
+                }
+                this.updateDom(payload.seasonStartYear === undefined ? resolveConfig(this.config).animationSpeed : 0);
             }
             else if (notificationIdentifier === SocketNotification.SKI_RIDES_ERROR) {
                 if (!isSkiRidesError(payload)) {
@@ -1077,6 +1159,11 @@
                 if (payload.identifier === this.identifier) {
                     // Keep showing the last good data; the helper has already logged the details.
                     Log__namespace.error(`${this.name} could not load ski rides: ${payload.message}`);
+                    // A season the user asked for did not arrive: the buttons work again.
+                    if (this.state?.skiSeasonLoading) {
+                        this.state.skiSeasonLoading = false;
+                        this.updateDom(0);
+                    }
                 }
             }
             else {
@@ -1136,6 +1223,52 @@
                 this.rotateCabinFact();
             }, config.cabinFactInterval);
         },
+        stepSeason(step) {
+            const state = this.state;
+            if (!state?.skiRideStats || state.skiSeasonLoading)
+                return;
+            const navigation = seasonNavigation(state.skiRideStats, {
+                seasons: state.skiSeasons ?? {},
+                viewedYear: state.viewedSeasonYear,
+            });
+            if (!navigation || (step < 0 ? !navigation.canGoPrevious : !navigation.canGoNext))
+                return;
+            const year = navigation.shownYear + step;
+            if (year === navigation.currentYear) {
+                // Back at the current season: nothing to reset.
+                state.viewedSeasonYear = undefined;
+                clearTimeout(this.seasonResetTimer);
+                this.seasonResetTimer = undefined;
+                this.updateDom(0);
+            }
+            else if (state.skiSeasons?.[year]) {
+                state.viewedSeasonYear = year;
+                this.startSeasonReset();
+                this.updateDom(0);
+            }
+            else {
+                Log__namespace.debug(`${this.name} is loading the ski season ${year}`);
+                state.skiSeasonLoading = true;
+                this.updateDom(0);
+                const request = {
+                    identifier: this.identifier,
+                    config: this.config,
+                    ...seasonWindow(year),
+                    seasonStartYear: year,
+                };
+                this.sendSocketNotification(SocketNotification.SKI_RIDES_REQUEST, request);
+            }
+        },
+        startSeasonReset() {
+            clearTimeout(this.seasonResetTimer);
+            this.seasonResetTimer = setTimeout(() => {
+                this.seasonResetTimer = undefined;
+                if (this.state?.viewedSeasonYear === undefined)
+                    return;
+                this.state.viewedSeasonYear = undefined;
+                this.updateDom(resolveConfig(this.config).animationSpeed);
+            }, seasonResetDelay);
+        },
         refreshAge() {
             const state = this.state;
             if (!state?.skiRideStats || state.fetchedAt === undefined)
@@ -1146,6 +1279,8 @@
             this.updateDom(0);
         },
         stopRotation() {
+            clearTimeout(this.seasonResetTimer);
+            this.seasonResetTimer = undefined;
             if (this.ageTimer !== undefined) {
                 clearInterval(this.ageTimer);
                 this.ageTimer = undefined;
@@ -1297,6 +1432,9 @@
                 if (this.state?.skiRideStats) {
                     this.state.skiRideStats = undefined;
                     this.state.skiRideAvatars = undefined;
+                    this.state.skiSeasons = undefined;
+                    this.state.viewedSeasonYear = undefined;
+                    this.state.skiSeasonLoading = false;
                     this.state.fetchedAt = undefined;
                     this.updateDom(config.animationSpeed);
                 }

@@ -3,7 +3,7 @@ import { FunFact, LiveGuestStats, LiveStats } from '../types/LiveStats'
 import { FactView, toFactView } from './factView'
 import { initials } from './initials'
 import { clampIndex, rotatingGuestFacts } from './rotation'
-import { buildSkiRidesView, SkiRidesView } from './skiRides'
+import { buildSkiRidesView, SeasonBrowse, SkiRidesView } from './skiRides'
 import { isSkiSeason } from './skiSeason'
 import { SkiRideStats } from '../types/SkiRideStats'
 import { Age, ageSince } from './age'
@@ -85,6 +85,8 @@ export type ViewModelInput = {
   skiRideStats?: SkiRideStats
   /** Avatars of the guests in the ski stats, as `data:` urls. */
   skiRideAvatars?: Readonly<Record<string, string | null>>
+  /** The seasons the user browsed to in a `ski-rides` instance. */
+  seasonBrowse?: SeasonBrowse
   /** When the stats were fetched, as a Unix timestamp in milliseconds. */
   fetchedAt?: number
   /** The current time. Passed in so the model does not read the clock itself. */
@@ -142,6 +144,7 @@ export function buildViewModel({
   cabinFactIndex,
   skiRideStats,
   skiRideAvatars = {},
+  seasonBrowse,
   fetchedAt,
   today = new Date(),
 }: ViewModelInput): ViewModel {
@@ -150,7 +153,7 @@ export function buildViewModel({
   if (apiBaseUrl === undefined) return emptyViewModel('config-error', display, animationSpeed)
   if (display === 'ski-rides') {
     // Not shown in the summer season, also when old stats are still in memory.
-    const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars) : null
+    const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars, seasonBrowse) : null
     const updated = skiRides && fetchedAt !== undefined ? ageSince(fetchedAt, today.getTime()) : null
     return { ...emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed), skiRides, updated }
   }

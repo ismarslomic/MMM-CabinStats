@@ -48,7 +48,7 @@ export default NodeHelper.create({
         Log.error(`${this.name} received an invalid ski rides request`)
         return
       }
-      void this.loadSkiRides(request.identifier, request.from, request.to, request.config)
+      void this.loadSkiRides(request.identifier, request.from, request.to, request.config, request.seasonStartYear)
     } else {
       Log.error(`${this.name} received unknown socket notification: '${notification}'`)
     }
@@ -84,7 +84,13 @@ export default NodeHelper.create({
     }
   },
 
-  async loadSkiRides(identifier: string, from: string, to: string, rawConfig: unknown): Promise<void> {
+  async loadSkiRides(
+    identifier: string,
+    from: string,
+    to: string,
+    rawConfig: unknown,
+    seasonStartYear?: number
+  ): Promise<void> {
     const config = resolveConfig(rawConfig)
     if (!hasApiBaseUrl(config)) {
       this.sendSkiRidesError(identifier, 'apiBaseUrl is missing or not a valid http(s) url')
@@ -94,7 +100,7 @@ export default NodeHelper.create({
       const skiRideStats = await fetchSkiRideStats(from, to, config)
       const guestIds = skiRideStats.seasons.flatMap((season) => season.entries.map((entry) => entry.guestId))
       const avatars = await fetchGuestAvatars(guestIds, config)
-      const payload: SkiRidesResponse = { identifier, skiRideStats, avatars, fetchedAt: Date.now() }
+      const payload: SkiRidesResponse = { identifier, skiRideStats, avatars, fetchedAt: Date.now(), seasonStartYear }
       this.sendSocketNotification(SocketNotification.SKI_RIDES_RESPONSE, payload)
     } catch (error) {
       this.sendSkiRidesError(identifier, error instanceof Error ? error.message : String(error))

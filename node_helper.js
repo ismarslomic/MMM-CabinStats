@@ -315,7 +315,10 @@ function isSkiRidesRequest(payload) {
         'from' in payload &&
         isIsoDate(payload.from) &&
         'to' in payload &&
-        isIsoDate(payload.to));
+        isIsoDate(payload.to) &&
+        (!('seasonStartYear' in payload) ||
+            payload.seasonStartYear === undefined ||
+            Number.isInteger(payload.seasonStartYear)));
 }
 
 /**
@@ -525,7 +528,7 @@ var Backend = NodeHelper.create({
                 Log__namespace.error(`${this.name} received an invalid ski rides request`);
                 return;
             }
-            void this.loadSkiRides(request.identifier, request.from, request.to, request.config);
+            void this.loadSkiRides(request.identifier, request.from, request.to, request.config, request.seasonStartYear);
         }
         else {
             Log__namespace.error(`${this.name} received unknown socket notification: '${notification}'`);
@@ -561,7 +564,7 @@ var Backend = NodeHelper.create({
             this.sendGuestProfileError(identifier, guestId, error instanceof Error ? error.message : String(error));
         }
     },
-    async loadSkiRides(identifier, from, to, rawConfig) {
+    async loadSkiRides(identifier, from, to, rawConfig, seasonStartYear) {
         const config = resolveConfig(rawConfig);
         if (!hasApiBaseUrl(config)) {
             this.sendSkiRidesError(identifier, 'apiBaseUrl is missing or not a valid http(s) url');
@@ -571,7 +574,7 @@ var Backend = NodeHelper.create({
             const skiRideStats = await fetchSkiRideStats(from, to, config);
             const guestIds = skiRideStats.seasons.flatMap((season) => season.entries.map((entry) => entry.guestId));
             const avatars = await fetchGuestAvatars(guestIds, config);
-            const payload = { identifier, skiRideStats, avatars, fetchedAt: Date.now() };
+            const payload = { identifier, skiRideStats, avatars, fetchedAt: Date.now(), seasonStartYear };
             this.sendSocketNotification(SocketNotification.SKI_RIDES_RESPONSE, payload);
         }
         catch (error) {

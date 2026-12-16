@@ -8,7 +8,7 @@ import { deflateSync, crc32 } from 'node:zlib'
  *
  *   GET  /{scenario}/api/stats                  fixture JSON, or 503 while the scenario is switched off
  *   GET  /{scenario}/api/stats/guests/{id}     empty guest profile object (the contract has no properties yet)
- *   GET  /{scenario}/api/stats/ski-rides?from&to  ski stats fixture, the same for every scenario
+ *   GET  /{scenario}/api/stats/ski-rides?from&to  ski stats fixture, the same for every scenario; the season before for from=2025-…
  *   GET  /{scenario}/api/guests/{id}/avatar     generated placeholder PNG
  *   POST /{scenario}/control/down | up          switch the scenario off or on (for outage tests)
  *   GET  /health                                readiness probe for Playwright `webServer`
@@ -32,6 +32,8 @@ const fixtures = new Map(
   ])
 )
 const skiRides = readFileSync(new URL('../fixtures/ski-rides.json', import.meta.url), 'utf8')
+/** The season before, for a window that starts in 2025: it has no season before it. */
+const skiRidesPreviousSeason = readFileSync(new URL('../fixtures/ski-rides-2025.json', import.meta.url), 'utf8')
 const disabled = new Set()
 
 /** Guest id -> guest profile fixture in `__tests__/fixtures`, the same for every scenario. */
@@ -99,7 +101,8 @@ const server = createServer((request, response) => {
     return send(response, 200, 'application/json', fixtures.get(scenario))
   }
   if (request.method === 'GET' && route === '/api/stats/ski-rides') {
-    return send(response, 200, 'application/json', skiRides)
+    const from = new URL(request.url, 'http://mock').searchParams.get('from') ?? ''
+    return send(response, 200, 'application/json', from.startsWith('2025-') ? skiRidesPreviousSeason : skiRides)
   }
   const profileMatch = request.method === 'GET' ? /^\/api\/stats\/guests\/([^/]+)$/.exec(route) : null
   if (profileMatch) {

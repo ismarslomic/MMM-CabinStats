@@ -35,6 +35,25 @@ function render(
   return env.render('templates/MMM-CabinStats.njk', toTemplateData(model, today))
 }
 
+describe('templates/MMM-CabinStats.njk ski rides season buttons', () => {
+  const buttons = (html: string) => html.match(/<button[^>]*data-cabin-season-step[^>]*>/g) ?? []
+
+  test('shows a previous button, hidden at the current season where there is no next', () => {
+    const [previous, next] = buttons(render())
+    expect(previous).toContain('data-cabin-season-step="-1"')
+    expect(previous).toContain('aria-label="Forrige sesong"')
+    expect(previous).not.toContain('disabled')
+    expect(next).toContain('data-cabin-season-step="1"')
+    expect(next).toContain('disabled')
+  })
+
+  test('shows no buttons when there is no other season', () => {
+    const base = fixture as unknown as SkiRideStats
+    const entries = base.seasons[0].entries.map((entry) => ({ ...entry, skiDays: { current: 2 } }))
+    expect(buttons(render({ ...base, seasons: [{ ...base.seasons[0], entries }] }))).toHaveLength(0)
+  })
+})
+
 describe('templates/MMM-CabinStats.njk ski rides', () => {
   /** The `<li>` rows of the list that follows the heading with this text. */
   function rows(html: string, heading: string): string[] {
