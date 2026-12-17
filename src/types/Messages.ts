@@ -1,6 +1,8 @@
 import { Config } from './Config'
 import { GuestProfileStats, isGuestProfileStats } from './GuestProfileStats'
 import { isLiveStats, LiveStats } from './LiveStats'
+import { isSkiRideStats, SkiRideStats } from './SkiRideStats'
+import { isIsoDate } from './guards'
 
 /** Socket payload sent from the frontend to the node helper to request fresh live stats. */
 export type LiveStatsRequest = {
@@ -53,6 +55,33 @@ export type GuestProfileError = {
   /** Short description of what went wrong, for logging. Never shown on the mirror. */
   message: string
 }
+
+/** Socket payload sent from the frontend to the node helper to request the ski stats of a window. */
+export type SkiRidesRequest = LiveStatsRequest & {
+  /** First day of the window (inclusive), `yyyy-MM-dd`. */
+  from: string
+  /** Day after the last day of the window (exclusive), `yyyy-MM-dd`. */
+  to: string
+  /** The year of the winter season the window is for, when the user browsed to a season. The response echoes it. */
+  seasonStartYear?: number
+}
+
+/** Socket payload sent from the node helper to the frontend with the validated ski stats. */
+export type SkiRidesResponse = {
+  /** Identifier of the module instance that made the request. */
+  identifier: string
+  /** The validated response of `GET /api/stats/ski-rides`. */
+  skiRideStats: SkiRideStats
+  /** Avatar of each guest in the stats as a `data:` url, `null` for a guest whose avatar could not be loaded. */
+  avatars: Record<string, string | null>
+  /** When the stats were fetched, as a Unix timestamp in milliseconds. */
+  fetchedAt: number
+  /** The `seasonStartYear` of the request, `undefined` for the poll of the current season. */
+  seasonStartYear?: number
+}
+
+/** Socket payload sent from the node helper to the frontend when the ski stats could not be fetched. */
+export type SkiRidesError = LiveStatsError
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -108,3 +137,34 @@ export function isGuestProfileError(payload: unknown): payload is GuestProfileEr
     typeof payload.message === 'string'
   )
 }
+
+/** Type guard for {@link SkiRidesRequest}: a valid {@link LiveStatsRequest} plus the `from` and `to` dates. */
+export function isSkiRidesRequest(payload: unknown): payload is SkiRidesRequest {
+  return (
+    isLiveStatsRequest(payload) &&
+    'from' in payload &&
+    isIsoDate(payload.from) &&
+    'to' in payload &&
+    isIsoDate(payload.to) &&
+    (!('seasonStartYear' in payload) ||
+      payload.seasonStartYear === undefined ||
+      Number.isInteger(payload.seasonStartYear))
+  )
+}
+
+/** Type guard for {@link SkiRidesResponse}. */
+export function isSkiRidesResponse(payload: unknown): payload is SkiRidesResponse {
+  return (
+    isRecord(payload) &&
+    typeof payload.identifier === 'string' &&
+    typeof payload.fetchedAt === 'number' &&
+    Number.isFinite(payload.fetchedAt) &&
+    isRecord(payload.avatars) &&
+    Object.values(payload.avatars).every((avatar) => avatar === null || typeof avatar === 'string') &&
+    (payload.seasonStartYear === undefined || Number.isInteger(payload.seasonStartYear)) &&
+    isSkiRideStats(payload.skiRideStats)
+  )
+}
+
+/** Type guard for {@link SkiRidesError}. */
+export const isSkiRidesError = isLiveStatsError

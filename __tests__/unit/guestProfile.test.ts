@@ -24,9 +24,9 @@ describe('yearMonthOf', () => {
 })
 
 describe('buildHeatmap', () => {
-  test('has one row per year from 2020 to the current year with twelve cells each', () => {
+  test('has one row per year from 2019 to the current year with twelve cells each', () => {
     const rows = buildHeatmap([], today)
-    expect(rows.map((row) => row.year)).toEqual([2020, 2021, 2022, 2023, 2024, 2025, 2026])
+    expect(rows.map((row) => row.year)).toEqual([2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026])
     expect(rows.every((row) => row.cells.length === 12)).toBe(true)
     expect(rows[0].cells.map((c) => c.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   })
@@ -39,7 +39,7 @@ describe('buildHeatmap', () => {
   })
 
   test('never has fewer rows than the start year, even with a wrong clock', () => {
-    expect(buildHeatmap([], { year: 1999, month: 1 }).map((row) => row.year)).toEqual([2020])
+    expect(buildHeatmap([], { year: 1999, month: 1 }).map((row) => row.year)).toEqual([2019])
   })
 
   test('counts a visit in the month it started, and a stay across months only once', () => {
@@ -73,8 +73,8 @@ describe('buildHeatmap', () => {
     const rows = buildHeatmap([], today)
     expect(cell(rows, 2026, 10).state).toBe('past')
     expect(cell(rows, 2026, 11).state).toBe('future')
-    expect(cell(rows, 2020, 8).state).toBe('nodata')
-    expect(cell(rows, 2020, 9).state).toBe('past')
+    expect(cell(rows, 2019, 11).state).toBe('nodata')
+    expect(cell(rows, 2019, 12).state).toBe('past')
     expect(cell(rows, 2021, 1).state).toBe('past')
   })
 })
@@ -85,23 +85,23 @@ describe('buildProfileModel', () => {
 
   test('builds the headline, years and the heatmap for a regular guest', () => {
     const result = model(regular)
-    expect(result).toMatchObject({ firstYear: 2020, lastYear: 2026, yearsInGrid: 7, totalVisits: 125 })
-    expect(result.heatmap).toHaveLength(7)
+    expect(result).toMatchObject({ firstYear: 2019, lastYear: 2026, yearsInGrid: 8, totalVisits: 125 })
+    expect(result.heatmap).toHaveLength(8)
     const counted = result.heatmap.flatMap((row) => row.cells).reduce((sum, c) => sum + c.count, 0)
     expect(counted).toBe(result.totalVisits)
   })
 
   test('computes the primary tiles', () => {
     const [perYear, maxPerMonth, years] = model(regular).primaryTiles
-    expect(perYear).toEqual({ id: 'visitsPerYear', value: '17,9' }) // 125 / 7
+    expect(perYear).toEqual({ id: 'visitsPerYear', value: '15,6' }) // 125 / 8
     expect(maxPerMonth.id).toBe('maxPerMonth')
     expect(Number(maxPerMonth.value)).toBeGreaterThan(0)
-    expect(years).toEqual({ id: 'yearsWithVisits', value: '7', of: 7 })
+    expect(years).toEqual({ id: 'yearsWithVisits', value: '7', of: 8 })
   })
 
   test('counts the years with visits for a sporadic guest', () => {
     const { primaryTiles } = model(sporadic)
-    expect(primaryTiles.find((tile) => tile.id === 'yearsWithVisits')).toMatchObject({ of: 7 })
+    expect(primaryTiles.find((tile) => tile.id === 'yearsWithVisits')).toMatchObject({ of: 8 })
     expect(Number(primaryTiles[2].value)).toBeLessThan(7)
   })
 

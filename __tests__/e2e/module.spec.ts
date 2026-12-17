@@ -186,7 +186,7 @@ test.describe('MMM-CabinStats', () => {
       const dialog = guestDialog(page, 'Anna Testesen')
       await expect(dialog).toBeVisible()
       await expect(dialog.getByRole('heading', { level: 2, name: /Anna Testesen$/ })).toBeVisible()
-      await expect(dialog.getByText('Hyttehistorikk · 2020–2026')).toBeVisible()
+      await expect(dialog.getByText('Hyttehistorikk · 2019–2026')).toBeVisible()
 
       await dialog.getByRole('button', { name: 'Lukk' }).click()
       await expect(dialog).toHaveCount(0)
@@ -207,12 +207,21 @@ test.describe('MMM-CabinStats', () => {
 
       const dialog = guestDialog(page, 'Anna Testesen')
       await expect(dialog.getByText('125', { exact: true })).toBeVisible()
-      await expect(dialog.getByText('hyttebesøk de siste 7 årene')).toBeVisible()
+      await expect(dialog.getByText('hyttebesøk de siste 8 årene')).toBeVisible()
 
       const heatmap = dialog.getByRole('table', { name: 'Besøk fordelt på måneder' })
-      await expect(heatmap.getByRole('rowheader')).toHaveText(['2020', '2021', '2022', '2023', '2024', '2025', '2026'])
+      await expect(heatmap.getByRole('rowheader')).toHaveText([
+        '2019',
+        '2020',
+        '2021',
+        '2022',
+        '2023',
+        '2024',
+        '2025',
+        '2026',
+      ])
       await expect(heatmap.getByRole('columnheader')).toHaveCount(12)
-      await expect(heatmap.getByRole('cell', { name: 'Jan 2020: ingen data' })).toBeVisible()
+      await expect(heatmap.getByRole('cell', { name: 'Jan 2019: ingen data' })).toBeVisible()
       await expect(heatmap.getByRole('cell', { name: 'Okt 2026: 1 besøk' })).toBeVisible()
       await expect(heatmap.getByRole('cell', { name: 'Nov 2026: planlagt besøk' })).toBeVisible()
       await expect(heatmap.getByRole('cell', { name: 'Des 2026: ikke kommet ennå' })).toBeVisible()
@@ -222,9 +231,9 @@ test.describe('MMM-CabinStats', () => {
       await guestButton(occupiedMixed(page), 'Anna').click()
 
       const dialog = guestDialog(page, 'Anna Testesen')
-      await expect(tile(dialog, 'Besøk per år')).toContainText('17,9')
+      await expect(tile(dialog, 'Besøk per år')).toContainText('15,6')
       await expect(tile(dialog, 'Flest på én måned')).toBeVisible()
-      await expect(tile(dialog, 'År med besøk')).toContainText('7 av 7')
+      await expect(tile(dialog, 'År med besøk')).toContainText('7 av 8')
       await expect(tile(dialog, 'Netter på hytta')).toBeVisible()
       await expect(tile(dialog, 'Dager på hytta')).toBeVisible()
       await expect(dialog.getByRole('heading', { level: 2, name: '#1 Anna Testesen' })).toBeVisible()
@@ -236,7 +245,7 @@ test.describe('MMM-CabinStats', () => {
 
       const dialog = guestDialog(page, 'Dora Eksempel')
       await expect(dialog.getByRole('heading', { level: 2, name: '#9 Dora Eksempel' })).toBeVisible()
-      await expect(tile(dialog, 'År med besøk')).toContainText('av 7')
+      await expect(tile(dialog, 'År med besøk')).toContainText('av 8')
     })
 
     test('rotates the fun facts', async ({ page }) => {
@@ -310,7 +319,125 @@ test.describe('MMM-CabinStats', () => {
 
       await request.post(`${mockBackend}/flaky/control/up`)
       await dialog.getByRole('button', { name: 'Prøv igjen' }).click()
-      await expect(dialog.getByText('hyttebesøk de siste 7 årene')).toBeVisible()
+      await expect(dialog.getByText('hyttebesøk de siste 8 årene')).toBeVisible()
     })
+  })
+})
+
+test.describe('MMM-CabinStats ski rides', () => {
+  /** The ski rides instance in `mm/config.js`, `display: 'ski-rides'`. */
+  function skiRides(page: Page): Locator {
+    return page.getByRole('region', { name: 'Skikjøring' })
+  }
+
+  test.describe('in the winter season', () => {
+    test.beforeEach(async ({ page }) => {
+      // The module decides from the clock of the browser. Only the date is fixed, the timers keep running.
+      await page.clock.setFixedTime(new Date('2026-12-15T18:34:00'))
+      await page.goto('/')
+    })
+
+    test('shows the latest ski day and the season as two separate lists', async ({ page }) => {
+      const view = skiRides(page)
+      await expect(view.getByRole('heading', { level: 2, name: 'Skikjøring' })).toBeVisible()
+      await expect(view.getByRole('heading', { level: 3 })).toHaveText([
+        'Siste skidag søndag 6. des.',
+        'Sesongen 2026/2027',
+      ])
+    })
+
+    test('shows avatar, name, position and drop of the skiers of the latest day, and nothing else', async ({
+      page,
+    }) => {
+      const day = skiRides(page).getByRole('region', { name: 'Siste skidag søndag 6. des.' }).getByRole('listitem')
+      await expect(day).toHaveCount(2)
+
+      await expect(day.nth(0)).toContainText('Anna')
+      await expect(day.nth(0).getByLabel('Plass 1')).toHaveText('#1')
+      await expect(day.nth(0)).toContainText('1\u00a0543')
+      await expect(day.nth(0)).not.toContainText('dag')
+      await expect(day.nth(1)).toContainText('Bjørn')
+      await expect(day.nth(1)).toContainText('1\u00a0523')
+    })
+
+    test('shows the drop, position, ski days and change of the season for every skier', async ({ page }) => {
+      const season = skiRides(page).getByRole('region', { name: 'Sesongen 2026/2027' }).getByRole('listitem')
+      await expect(season).toHaveCount(4)
+
+      await expect(season.nth(0)).toContainText('Anna')
+      await expect(season.nth(0).getByLabel('Plass 1')).toHaveText('#1')
+      await expect(season.nth(0)).toContainText('5\u00a0225')
+      await expect(season.nth(0)).toContainText('2 skidager')
+      await expect(season.nth(0).getByLabel('25 færre skidager enn forrige sesong')).toBeVisible()
+      // Position and drop height have their change too: one position up, 9\u00a0000 m less than the season before.
+      await expect(season.nth(0).getByLabel('Opp fra plass 2 forrige sesong')).toHaveText(/▲\s*1/)
+      await expect(season.nth(0).getByLabel('9\u00a0000 meter mindre fall enn forrige sesong')).toBeVisible()
+
+      // Carl did not ski on the latest day, so he is only in this list.
+      await expect(season.nth(2)).toContainText('Carl')
+      await expect(season.nth(2)).toContainText('1 skidag')
+    })
+
+    test('says how long ago the stats were fetched, below the lists', async ({ page }) => {
+      // The browser clock is fixed and the helper uses the real one, so only the form of the text is certain.
+      await expect(skiRides(page).locator('.cabin-ski-updated')).toHaveText(
+        /^\s*(akkurat nå|for \d+ (minutt|minutter|time|timer|dag|dager) siden)\s*$/
+      )
+    })
+
+    test('browses to the previous season and back with the buttons in the corner of the season card', async ({
+      page,
+    }) => {
+      await expect(skiRides(page)).toBeVisible()
+      // The instances of the test page overlap at this size: hide the others so the tap reaches the button, as on a
+      // real mirror where the modules do not cover each other.
+      await page.locator('.module').evaluateAll((modules) => {
+        for (const module of modules) {
+          if (!module.querySelector('.cabin-ski')) (module as HTMLElement).style.display = 'none'
+        }
+      })
+      const view = skiRides(page)
+      const previous = view.getByRole('button', { name: 'Forrige sesong' })
+      const next = view.getByRole('button', { name: 'Neste sesong' })
+
+      // The current season has a previous one (the backend compares with it), and no next.
+      await expect(previous).toBeEnabled()
+      await expect(next).toBeHidden()
+
+      await previous.click()
+      const season = view.getByRole('region', { name: 'Sesongen 2025/2026' }).getByRole('listitem')
+      await expect(season).toHaveCount(4)
+      await expect(season.nth(0)).toContainText('Anna')
+      await expect(season.nth(0)).toContainText('22 skidager')
+      // The season before has no previous season of its own, so only the way back is left.
+      await expect(previous).toBeHidden()
+      await expect(next).toBeEnabled()
+      // The latest ski day does not follow the browsing.
+      await expect(view.getByRole('region', { name: 'Siste skidag søndag 6. des.' })).toBeVisible()
+
+      await next.click()
+      await expect(view.getByRole('region', { name: 'Sesongen 2026/2027' })).toBeVisible()
+      await expect(previous).toBeEnabled()
+      await expect(next).toBeHidden()
+    })
+
+    test('loads the avatar photos from the backend', async ({ page }) => {
+      const images = skiRides(page).locator('img.cabin-avatar-image')
+      await expect(images).toHaveCount(6)
+      await expect(images.first()).toHaveAttribute('src', /^data:image\/png;base64,/)
+    })
+
+    test('does not change the other instances', async ({ page }) => {
+      // The four stats instances with a backend render a region; the config error instance renders none.
+      await expect(regions(page)).toHaveCount(4)
+    })
+  })
+
+  test('shows nothing in the summer season', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-08-15T12:00:00'))
+    await page.goto('/')
+    // The other instances have rendered when the first of them is visible.
+    await expect(regions(page).first()).toBeVisible()
+    await expect(skiRides(page)).toHaveCount(0)
   })
 })

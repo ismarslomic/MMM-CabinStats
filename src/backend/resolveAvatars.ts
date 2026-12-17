@@ -1,6 +1,6 @@
 import * as Log from 'logger'
 import { GuestProfileStats } from '../types/GuestProfileStats'
-import { GuestStats, LiveStats } from '../types/LiveStats'
+import { LiveStats } from '../types/LiveStats'
 import { fetchAvatar } from './fetchAvatar'
 import { FetchLiveStatsOptions } from './fetchLiveStats'
 
@@ -33,11 +33,11 @@ async function dataUriFor(url: string, options: FetchLiveStatsOptions, fetchFn: 
  * Returns the guests with `avatarUrl` replaced by a `data:` url of the image, which the backend only serves with the
  * API key. A guest whose avatar cannot be loaded gets `null`, so the frontend shows the initials.
  */
-export async function resolveAvatars(
-  guests: readonly GuestStats[],
+export async function resolveAvatars<T extends { avatarUrl?: string | null }>(
+  guests: readonly T[],
   options: FetchLiveStatsOptions,
   fetchFn: typeof fetch = fetch
-): Promise<GuestStats[]> {
+): Promise<T[]> {
   return Promise.all(
     guests.map(async (guest) => {
       if (!guest.avatarUrl) return guest
@@ -45,6 +45,30 @@ export async function resolveAvatars(
       return { ...guest, avatarUrl: await dataUriFor(`${options.apiBaseUrl}${path}`, options, fetchFn) }
     })
   )
+}
+
+/**
+ * The avatar of each guest as a `data:` url, `null` for a guest whose avatar could not be loaded (including a guest
+ * without avatar). The ski stats carry no `avatarUrl`, so the url without the version parameter is used, and the
+ * images are fetched again on every request instead of cached.
+ */
+export async function fetchGuestAvatars(
+  guestIds: readonly string[],
+  options: FetchLiveStatsOptions,
+  fetchFn: typeof fetch = fetch
+): Promise<Record<string, string | null>> {
+  const entries = await Promise.all(
+    [...new Set(guestIds)].map(async (guestId): Promise<[string, string | null]> => {
+      try {
+        const url = `${options.apiBaseUrl}/api/guests/${encodeURIComponent(guestId)}/avatar`
+        return [guestId, await fetchAvatar(url, options, fetchFn)]
+      } catch (error) {
+        Log.debug(`No avatar for ${guestId}: ${error instanceof Error ? error.message : String(error)}`)
+        return [guestId, null]
+      }
+    })
+  )
+  return Object.fromEntries(entries)
 }
 
 /** {@link resolveAvatars} for every guest of the current and next reservation. */

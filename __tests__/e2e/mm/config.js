@@ -36,6 +36,11 @@ const config = {
       position: 'bottom_right',
       config: { ...fast, apiBaseUrl: `${mockBackend}/flaky`, updateInterval: 1000 },
     },
+    {
+      module: 'MMM-CabinStats',
+      position: 'bottom_center',
+      config: { ...fast, apiBaseUrl: `${mockBackend}/ski-rides`, display: 'ski-rides' },
+    },
   ],
 }
 

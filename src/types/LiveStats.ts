@@ -7,7 +7,9 @@ export type LiveStats = components['schemas']['LiveStats']
 export type CurrentReservationInfo = components['schemas']['CurrentReservationInfo']
 /** Next upcoming reservation, `null` when there is none. */
 export type NextReservationInfo = components['schemas']['NextReservationInfo']
-/** Visit statistics and flags for one guest of a reservation. */
+/** Visit statistics and flags for one guest of the current or next reservation, with the guest's own stay dates. */
+export type LiveGuestStats = components['schemas']['LiveGuestStats']
+/** Visit statistics and flags for the guest of a guest profile. */
 export type GuestStats = components['schemas']['GuestStats']
 /** Guest visit statistics for one period (the current year or all years). */
 export type GuestPeriodStats = components['schemas']['GuestPeriodStats']
@@ -48,12 +50,18 @@ export function isGuestStats(value: unknown): value is GuestStats {
   )
 }
 
+/** Type guard for {@link LiveGuestStats}. */
+export function isLiveGuestStats(value: unknown): value is LiveGuestStats {
+  if (!isRecord(value)) return false
+  return isIsoDate(value.stayStartDate) && isIsoDate(value.stayEndDate) && isGuestStats(value)
+}
+
 function isCurrentReservation(value: unknown): boolean {
   return (
     isRecord(value) &&
     isIsoDate(value.startDate) &&
     isIsoDate(value.endDate) &&
-    isArrayOf(value.guests, isGuestStats) &&
+    isArrayOf(value.guests, isLiveGuestStats) &&
     isNumber(value.remainingNights) &&
     isNumber(value.reservationOrderInYear)
   )
@@ -64,7 +72,7 @@ function isNextReservation(value: unknown): boolean {
     isRecord(value) &&
     isIsoDate(value.startDate) &&
     isIsoDate(value.endDate) &&
-    isArrayOf(value.guests, isGuestStats) &&
+    isArrayOf(value.guests, isLiveGuestStats) &&
     isNumber(value.daysUntil) &&
     isNumber(value.reservationOrderInYear)
   )

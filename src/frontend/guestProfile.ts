@@ -1,11 +1,11 @@
 import { GuestProfileStats, GuestVisit } from '../types/GuestProfileStats'
-import { monthNames } from './display'
+import { formatFullDate, formatMonthYear } from './date'
 import { FactView, toFactView } from './factView'
 
-/** First year of the heatmap. The backend data starts in September 2020, so every guest gets the same grid. */
-export const heatmapStartYear = 2020
+/** First year of the heatmap. The backend data starts in December 2019, so every guest gets the same grid. */
+export const heatmapStartYear = 2019
 /** First month with data in {@link heatmapStartYear}. Earlier months are shown as "no data". */
-const dataStartMonth = 9
+const dataStartMonth = 12
 
 /** A calendar month, used for "today" so the model does not read the clock itself. */
 export type YearMonth = { year: number; month: number }
@@ -18,7 +18,7 @@ export function yearMonthOf(date: Date): YearMonth {
 /**
  * - `past`: coloured by the number of visits.
  * - `future`: after the current month, drawn dashed.
- * - `nodata`: before the backend has data (Jan–Aug 2020), drawn dashed.
+ * - `nodata`: before the backend has data (Jan–Nov 2019), drawn dashed.
  */
 export type HeatmapCellState = 'past' | 'future' | 'nodata'
 
@@ -63,7 +63,7 @@ export type ProfileModel = {
   primaryTiles: ProfileTile[]
   /** The smaller tiles. Only the ones that have data. */
   secondaryTiles: ProfileTile[]
-  /** First visit as `okt. 2020`, `null` without visits. */
+  /** First visit as `des. 2019`, `null` without visits. */
   firstVisit: string | null
   /** Last visit as `5. okt. 2025`, `null` without a completed visit. */
   lastVisit: string | null
@@ -115,20 +115,6 @@ export function buildHeatmap(visits: readonly GuestVisit[], today: YearMonth): H
 /** One decimal with a Norwegian comma, e.g. `18,6`. */
 function formatDecimal(value: number): string {
   return value.toFixed(1).replace('.', ',')
-}
-
-/** `2020-10-29` as `okt. 2020`. `null` when the text is not a date. */
-function formatMonthYear(date: string): string | null {
-  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date)
-  const month = match ? monthNames[Number(match[2]) - 1] : undefined
-  return match && month ? `${month} ${match[1]}` : null
-}
-
-/** `2025-10-05` as `5. okt. 2025`. `null` when the text is not a date. */
-function formatFullDate(date: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
-  const month = match ? monthNames[Number(match[2]) - 1] : undefined
-  return match && month ? `${Number(match[3])}. ${month} ${match[1]}` : null
 }
 
 function primaryTiles(profile: GuestProfileStats, heatmap: HeatmapRow[], yearsInGrid: number): ProfileTile[] {

@@ -72,7 +72,7 @@ var config = {
 | `requestTimeout`        | `10000`  | Milliseconds before a backend request is aborted.                                        |
 | `guestFactInterval`     | `18000`  | Milliseconds between guest fun facts (15–20 s works well).                               |
 | `cabinFactInterval`     | `45000`  | Milliseconds between cabin fun facts (30–60 s works well).                               |
-| `display`               | `full`   | `full`, `stats` (no guest or cabin facts) or `facts` (only those facts). See below.      |
+| `display`               | `full`   | `full`, `stats` (no facts), `facts` (only facts) or `ski-rides` (ski stats). See below.  |
 | `guestView`             | `true`   | Tapping a guest avatar opens a full-screen view for that guest. See below.               |
 | `guestViewTimeout`      | `60000`  | Milliseconds without touch before the guest view closes by itself.                       |
 | `guestViewFactInterval` | `7000`   | Milliseconds between the fun facts in the guest view (6–8 s works well).                 |
@@ -102,6 +102,50 @@ var config = {
 
 Each instance polls the backend and rotates the facts on its own.
 
+### Ski rides
+
+`display: 'ski-rides'` shows the ski stats of the family, from `GET /api/stats/ski-rides`. Add the module a second time
+at the same position as the cabin stats, and the ski rides appear right below the next visit:
+
+```js
+{
+  module: 'MMM-CabinStats',
+  position: 'top_right',
+  config: { apiBaseUrl: 'http://backend.example:8080', display: 'ski-rides' },
+},
+```
+
+The card has two separate lists, because they show different metrics:
+
+- **Siste skidag** (the last day with a ski ride, as "i dag", "i går" or the weekday and date like "søndag 6. des."): the skiers of that day, with avatar, first name, position and drop
+  of that day. A skier who did not ski that day is not in this list;
+- **Sesongen** (the current season): every skier of the season, with avatar, first name, position and drop of the
+  season, and the ski days ("2 skidager"). Each of the three has a small change against the previous season: ▲ in green is
+  better and ▼ in red is worse, and "=" is the same. For the ski days and the drop height more is better. For the
+  position a lower number is better, so ▲ means the skier moved up and the number is how many positions. A change is
+  left out when the backend has no previous season to compare with.
+
+The ski stats are fetched when the module starts and then every `updateInterval` (10 minutes by default), the same
+option as the cabin stats.
+
+Below the lists a line like "for 4 minutter siden" says when the data was fetched, like the traffic module. The age is
+counted with the clock of the browser from when the data arrived, and the text is updated as soon as it changes.
+
+**Earlier seasons.** Two round glass buttons in the top-right corner of the season card (made for a touchscreen) step
+to the previous and the next season. The backend allows a window of at most 366 days, so a season is fetched when it is
+first opened (1 November up to 1 June) and kept, so going back to it needs no request. A button is hidden when there is
+no season to go to: the previous season exists when the backend compares the shown season with it (`skiDays.previous`
+is not `null`), and the next one exists as long as the shown season is not the current one. "Siste skidag" always stays
+the latest ski day. After a minute without a tap the card returns to the current season.
+
+The latest day is the last day in `days` by date, and the current season is the winter season (odd `seasonId`) with the
+highest id.
+
+The season runs from 1 November to 31 May. The module asks for the window from 1 November up to and including today,
+and shows nothing, and fetches nothing, from 1 June to 31 October. It also shows nothing until someone has skied in the
+season. The avatars are fetched from `/api/guests/{guestId}/avatar` with the `apiToken`, so the token must be allowed to
+read them. The avatars are not tappable here.
+
 ### Guest view
 
 On a touch screen, tapping a guest avatar opens a full-screen view that covers all other modules, with a close button
@@ -112,8 +156,8 @@ The view shows the guest's avatar and name, with the rank by visits in front of 
 for a guest, among all guests for family), then the guest's fun facts one at a time every `guestViewFactInterval`, and
 below them:
 
-- the number of visits since 2020 and a heatmap of visits per month (one row per year, colour from 0 to 4+ visits).
-  Future months and months before the data starts (before September 2020) are dashed, and a dot marks a month with a
+- the number of visits since December 2019 and a heatmap of visits per month (one row per year, colour from 0 to 4+ visits).
+  Future months and months before the data starts (before December 2019) are dashed, and a dot marks a month with a
   planned visit. A visit counts in the month it starts, upcoming visits are not counted;
 - tiles with visits per year, most visits in one month, years with visits, days and nights at the cabin, nights in the
   longest stay and visits this year;

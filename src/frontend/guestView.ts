@@ -1,4 +1,4 @@
-import { GuestStats, LiveStats } from '../types/LiveStats'
+import { GuestStats, LiveGuestStats, LiveStats } from '../types/LiveStats'
 import { GuestProfileStats } from '../types/GuestProfileStats'
 import { avatarUrlFor } from './viewModel'
 import { buildProfileModel, ProfileModel, YearMonth } from './guestProfile'
@@ -37,7 +37,7 @@ export type GuestOverlayModel = {
 }
 
 /** Finds a guest of the ongoing or the next reservation. `undefined` when the guest is not in the live stats. */
-export function findGuest(liveStats: LiveStats | undefined, guestId: string): GuestStats | undefined {
+export function findGuest(liveStats: LiveStats | undefined, guestId: string): LiveGuestStats | undefined {
   const guests = [...(liveStats?.currentReservation?.guests ?? []), ...(liveStats?.nextReservation?.guests ?? [])]
   return guests.find((guest) => guest.guestId === guestId)
 }

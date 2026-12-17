@@ -6,6 +6,7 @@ import {
   isLiveStatsError,
   isLiveStatsRequest,
   isLiveStatsResponse,
+  isSkiRidesRequest,
 } from '../../src/types/Messages'
 import occupiedMixed from '../fixtures/occupied-mixed.json'
 import guestProfile from '../fixtures/guest-profile-regular.json'
@@ -112,4 +113,15 @@ describe('isGuestProfileError', () => {
       expect(isGuestProfileError(payload)).toBe(false)
     }
   )
+})
+
+describe('ski rides season', () => {
+  const request = { identifier: 'module_1', config: {}, from: '2025-11-01', to: '2026-06-01' }
+
+  test('a request may name the season, which must be a whole year', () => {
+    expect(isSkiRidesRequest(request)).toBe(true)
+    expect(isSkiRidesRequest({ ...request, seasonStartYear: 2025 })).toBe(true)
+    expect(isSkiRidesRequest({ ...request, seasonStartYear: '2025' })).toBe(false)
+    expect(isSkiRidesRequest({ ...request, seasonStartYear: 2025.5 })).toBe(false)
+  })
 })

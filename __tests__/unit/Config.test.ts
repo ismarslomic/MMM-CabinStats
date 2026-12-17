@@ -72,7 +72,7 @@ describe('resolveConfig', () => {
   )
 
   test('accepts the known display values and falls back for anything else', () => {
-    for (const display of ['full', 'stats', 'facts'] as const) {
+    for (const display of ['full', 'stats', 'facts', 'ski-rides'] as const) {
       expect(resolveConfig({ display }).display).toBe(display)
     }
     for (const invalid of ['FULL', '', 1, null, undefined]) {

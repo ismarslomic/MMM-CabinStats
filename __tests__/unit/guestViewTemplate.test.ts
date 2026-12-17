@@ -71,9 +71,9 @@ describe('templates/guest-view.njk', () => {
   test('renders the headline, the subtitle and the visit count', () => {
     const html = render({ status: 'loaded', profile: profile(regular) })
 
-    expect(html).toContain('Hyttehistorikk · 2020–2026')
+    expect(html).toContain('Hyttehistorikk · 2019–2026')
     expect(html).toContain('<span class="cabin-profile-total-number">125</span>')
-    expect(html).toContain('hyttebesøk de siste 7 årene')
+    expect(html).toContain('hyttebesøk de siste 8 årene')
   })
 
   test('puts the rank before the name, gold for rank 1', () => {
@@ -130,12 +130,12 @@ describe('templates/guest-view.njk', () => {
     const html = render({ status: 'loaded', profile: profile(regular) })
 
     expect(html).toContain(
-      '<table class="cabin-heatmap" style="--cabin-years: 7" aria-label="Besøk fordelt på måneder">'
+      '<table class="cabin-heatmap" style="--cabin-years: 8" aria-label="Besøk fordelt på måneder">'
     )
-    expect(html.match(/<th class="cabin-heatmap-year" scope="row">/g)).toHaveLength(7)
+    expect(html.match(/<th class="cabin-heatmap-year" scope="row">/g)).toHaveLength(8)
     expect(html.match(/<th class="cabin-heatmap-month" scope="col">/g)).toHaveLength(12)
-    expect(html.match(/<td class="cabin-heat-cell"/g)).toHaveLength(7 * 12)
-    expect(html).toContain('aria-label="Jan 2020: ingen data"')
+    expect(html.match(/<td class="cabin-heat-cell"/g)).toHaveLength(8 * 12)
+    expect(html).toContain('aria-label="Jan 2019: ingen data"')
     expect(html).toContain('aria-label="Okt 2026: 1 besøk"')
     expect(html).toContain('aria-label="Nov 2026: planlagt besøk"')
     expect(html).toContain('aria-label="Des 2026: ikke kommet ennå"')
@@ -165,8 +165,8 @@ describe('templates/guest-view.njk', () => {
     ]) {
       expect(html).toContain(`>${label}</span>`)
     }
-    expect(html).toContain('>7 av 7</span>')
-    expect(html).toContain('>17,9</span>')
+    expect(html).toContain('>7 av 8</span>')
+    expect(html).toContain('>15,6</span>')
     expect(html).not.toContain('Rangering')
   })
 

@@ -10,12 +10,16 @@ import {
   GuestProfileResponse,
   LiveStatsError,
   LiveStatsResponse,
+  SkiRidesError,
+  SkiRidesResponse,
   isGuestProfileRequest,
   isLiveStatsRequest,
+  isSkiRidesRequest,
 } from '../types/Messages'
 import { fetchGuestProfile } from './fetchGuestProfile'
 import { fetchLiveStats } from './fetchLiveStats'
-import { resolveLiveStatsAvatars, resolveProfileAvatars } from './resolveAvatars'
+import { fetchSkiRideStats } from './fetchSkiRideStats'
+import { fetchGuestAvatars, resolveLiveStatsAvatars, resolveProfileAvatars } from './resolveAvatars'
 
 export default NodeHelper.create({
   start(): void {
@@ -39,6 +43,12 @@ export default NodeHelper.create({
         return
       }
       void this.loadGuestProfile(request.identifier, request.guestId, request.config)
+    } else if (notification === SocketNotification.SKI_RIDES_REQUEST) {
+      if (!isSkiRidesRequest(request)) {
+        Log.error(`${this.name} received an invalid ski rides request`)
+        return
+      }
+      void this.loadSkiRides(request.identifier, request.from, request.to, request.config, request.seasonStartYear)
     } else {
       Log.error(`${this.name} received unknown socket notification: '${notification}'`)
     }
@@ -72,6 +82,35 @@ export default NodeHelper.create({
     } catch (error) {
       this.sendGuestProfileError(identifier, guestId, error instanceof Error ? error.message : String(error))
     }
+  },
+
+  async loadSkiRides(
+    identifier: string,
+    from: string,
+    to: string,
+    rawConfig: unknown,
+    seasonStartYear?: number
+  ): Promise<void> {
+    const config = resolveConfig(rawConfig)
+    if (!hasApiBaseUrl(config)) {
+      this.sendSkiRidesError(identifier, 'apiBaseUrl is missing or not a valid http(s) url')
+      return
+    }
+    try {
+      const skiRideStats = await fetchSkiRideStats(from, to, config)
+      const guestIds = skiRideStats.seasons.flatMap((season) => season.entries.map((entry) => entry.guestId))
+      const avatars = await fetchGuestAvatars(guestIds, config)
+      const payload: SkiRidesResponse = { identifier, skiRideStats, avatars, fetchedAt: Date.now(), seasonStartYear }
+      this.sendSocketNotification(SocketNotification.SKI_RIDES_RESPONSE, payload)
+    } catch (error) {
+      this.sendSkiRidesError(identifier, error instanceof Error ? error.message : String(error))
+    }
+  },
+
+  sendSkiRidesError(identifier: string, message: string): void {
+    Log.error(`${this.name} could not load ski rides: ${message}`)
+    const payload: SkiRidesError = { identifier, message }
+    this.sendSocketNotification(SocketNotification.SKI_RIDES_ERROR, payload)
   },
 
   sendError(identifier: string, message: string): void {
