@@ -369,6 +369,9 @@ test.describe('MMM-CabinStats ski rides', () => {
       await expect(season.nth(0)).toContainText('5\u00a0225')
       await expect(season.nth(0)).toContainText('2 skidager')
       await expect(season.nth(0).getByLabel('25 færre skidager enn forrige sesong')).toBeVisible()
+      // Position and drop height have their change too: one position up, 9\u00a0000 m less than the season before.
+      await expect(season.nth(0).getByLabel('Opp fra plass 2 forrige sesong')).toHaveText(/▲\s*1/)
+      await expect(season.nth(0).getByLabel('9\u00a0000 meter mindre fall enn forrige sesong')).toBeVisible()
 
       // Carl did not ski on the latest day, so he is only in this list.
       await expect(season.nth(2)).toContainText('Carl')

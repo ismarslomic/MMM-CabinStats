@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { buildSkiRidesView, formatDropHeight, seasonNavigation } from '../../src/frontend/skiRides'
 import { buildViewModel } from '../../src/frontend/viewModel'
 import { defaultConfig } from '../../src/types/Config'
-import { isSkiRideStats, SkiRideStats } from '../../src/types/SkiRideStats'
+import { isSkiRideStats, SkiRideSeasonEntry, SkiRideStats } from '../../src/types/SkiRideStats'
 import fixture from '../fixtures/ski-rides.json'
 import previousSeason from '../fixtures/ski-rides-2025.json'
 
@@ -84,6 +84,45 @@ describe('buildSkiRidesView', () => {
       position: 1,
       skiDays: 2,
       comparedToPreviousSeason: -25,
+      // 9 000 m less than the season before, but one position up.
+      dropHeightChange: { trend: -1, text: '9\u00a0000', previous: '14\u00a0225' },
+      positionChange: { trend: 1, text: '1', previous: '2' },
+    })
+  })
+
+  describe('changes of drop height and position against the previous season', () => {
+    function changes(dropHeight: SkiRideSeasonEntry['dropHeight'], position: SkiRideSeasonEntry['position']) {
+      const entry = { ...stats.seasons[0].entries[0], dropHeight, position }
+      const view = buildSkiRidesView({ ...stats, seasons: [{ ...stats.seasons[0], entries: [entry] }] }, {})
+      return { drop: view?.seasonGuests[0].dropHeightChange, position: view?.seasonGuests[0].positionChange }
+    }
+
+    test('more drop height is better, and a lower position number is better', () => {
+      expect(changes({ current: 9000, previous: 7000, diff: 2000 }, { current: 1, previous: 3, diff: -2 })).toEqual({
+        drop: { trend: 1, text: '2\u00a0000', previous: '7\u00a0000' },
+        position: { trend: 1, text: '2', previous: '3' },
+      })
+    })
+
+    test('less drop height is worse, and a higher position number is worse', () => {
+      expect(changes({ current: 7000, previous: 9000, diff: -2000 }, { current: 3, previous: 1, diff: 2 })).toEqual({
+        drop: { trend: -1, text: '2\u00a0000', previous: '9\u00a0000' },
+        position: { trend: -1, text: '2', previous: '1' },
+      })
+    })
+
+    test('no difference is neither better nor worse', () => {
+      expect(changes({ current: 7000, previous: 7000, diff: 0 }, { current: 2, previous: 2, diff: 0 })).toEqual({
+        drop: { trend: 0, text: '', previous: '7\u00a0000' },
+        position: { trend: 0, text: '', previous: '2' },
+      })
+    })
+
+    test('has no change without a previous season, or when the skier did not ski in it (position)', () => {
+      expect(changes({ current: 7000 }, { current: 2, previous: null, diff: null })).toEqual({
+        drop: null,
+        position: null,
+      })
     })
   })
 

@@ -22,6 +22,20 @@ export type SkiSeasonGuestView = SkiGuestView & {
   skiDays: number
   /** Ski days of this season minus the previous winter season, `null` when the backend has no previous season. */
   comparedToPreviousSeason: number | null
+  /** Drop height of this season minus the previous winter season, formatted without sign. `null` without a previous season. */
+  dropHeightChange: SeasonChange | null
+  /** The positions the skier moved up (more than 0) or down (less than 0) since the previous season. `null` without one. */
+  positionChange: SeasonChange | null
+}
+
+/** A change against the previous season, as the template shows it. */
+export type SeasonChange = {
+  /** 1 when it is better than the previous season, -1 when it is worse, 0 when it is the same. */
+  trend: 1 | -1 | 0
+  /** The size of the change without sign, ready to display, e.g. `9 000`. Empty for no change. */
+  text: string
+  /** What the change was measured against, for the label that is read aloud: the previous position or drop height. */
+  previous: string
 }
 
 /** Everything the ski rides section renders. The latest day and the season are two separate lists. */
@@ -139,12 +153,31 @@ function toGuestView(
   }
 }
 
+/**
+ * A change against the previous season. `betterWhen` is 1 when a higher number is better (drop height) and -1 when a
+ * lower one is (position). `null` when the backend has no previous season to compare with.
+ */
+function seasonChange(
+  diff: number | null | undefined,
+  betterWhen: 1 | -1,
+  previous: number | null | undefined,
+  format: (value: number) => string
+): SeasonChange | null {
+  if (diff === null || diff === undefined || previous === null || previous === undefined) return null
+  if (diff === 0) return { trend: 0, text: '', previous: format(previous) }
+  return { trend: diff * betterWhen > 0 ? 1 : -1, text: format(Math.abs(diff)), previous: format(previous) }
+}
+
 function toSeasonGuestView(entry: SkiRideSeasonEntry, avatars: Avatars): SkiSeasonGuestView {
   return {
     ...toGuestView(entry, entry.dropHeight.current, entry.position.current, avatars),
     skiDays: entry.skiDays.current,
     // Ski days of this season minus the previous season, null when there is no previous season to compare with.
     comparedToPreviousSeason: entry.skiDays.diff ?? null,
+    // More drop height is better.
+    dropHeightChange: seasonChange(entry.dropHeight.diff, 1, entry.dropHeight.previous, formatDropHeight),
+    // A lower position is better, so a negative difference is a move up.
+    positionChange: seasonChange(entry.position.diff, -1, entry.position.previous, String),
   }
 }
 

@@ -115,8 +115,51 @@ describe('templates/MMM-CabinStats.njk ski rides', () => {
     const html = render({ ...base, seasons: [{ ...base.seasons[0], entries }] })
     expect(html).toContain('aria-label="3 flere skidager enn forrige sesong">▲&nbsp;3</span>')
     expect(html).toContain('aria-label="Like mange skidager som forrige sesong">=</span>')
-    // Only the first two skiers have a change.
-    expect(html.match(/<span class="cabin-ski-change/g)).toHaveLength(2)
+    // Only the first two skiers have a change of ski days.
+    expect(html.match(/aria-label="[^"]*skidager[^"]*">[▲=]/g)).toHaveLength(2)
+  })
+
+  test('shows the change of drop height and position like the ski days: green up is better, red down is worse', () => {
+    const base = fixture as unknown as SkiRideStats
+    const [first, second, third] = base.seasons[0].entries
+    const entries = [
+      {
+        ...first,
+        dropHeight: { current: 9000, previous: 7000, diff: 2000 },
+        position: { current: 1, previous: 3, diff: -2 },
+      },
+      {
+        ...second,
+        dropHeight: { current: 7000, previous: 9000, diff: -2000 },
+        position: { current: 3, previous: 1, diff: 2 },
+      },
+      {
+        ...third,
+        dropHeight: { current: 5000, previous: 5000, diff: 0 },
+        position: { current: 2, previous: 2, diff: 0 },
+      },
+    ]
+    const html = render({ ...base, seasons: [{ ...base.seasons[0], entries }] })
+    // Better: more drop height, and two positions up (a negative difference).
+    expect(html).toContain(
+      'cabin-ski-change-up" aria-label="2\u00a0000 meter mer fall enn forrige sesong">▲&nbsp;2\u00a0000</span>'
+    )
+    expect(html).toContain('cabin-ski-change-up" aria-label="Opp fra plass 3 forrige sesong">▲&nbsp;2</span>')
+    // Worse.
+    expect(html).toContain(
+      'cabin-ski-change-down" aria-label="2\u00a0000 meter mindre fall enn forrige sesong">▼&nbsp;2\u00a0000</span>'
+    )
+    expect(html).toContain('cabin-ski-change-down" aria-label="Ned fra plass 1 forrige sesong">▼&nbsp;2</span>')
+    // The same.
+    expect(html).toContain('aria-label="Like mye fall som forrige sesong">=</span>')
+    expect(html).toContain('aria-label="Samme plass som forrige sesong">=</span>')
+  })
+
+  test('shows no change of drop height and position in the list of the latest ski day', () => {
+    const html = render()
+    const day = html.slice(html.indexOf('Siste skidag'), html.indexOf('Sesongen'))
+    expect(day).not.toContain('cabin-ski-change')
+    expect(day).not.toContain('cabin-ski-metric')
   })
 
   test('leaves out the list of the latest day when nobody skied in the window', () => {

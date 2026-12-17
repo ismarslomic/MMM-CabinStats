@@ -518,12 +518,27 @@
             position,
         };
     }
+    /**
+     * A change against the previous season. `betterWhen` is 1 when a higher number is better (drop height) and -1 when a
+     * lower one is (position). `null` when the backend has no previous season to compare with.
+     */
+    function seasonChange(diff, betterWhen, previous, format) {
+        if (diff === null || diff === undefined || previous === null || previous === undefined)
+            return null;
+        if (diff === 0)
+            return { trend: 0, text: '', previous: format(previous) };
+        return { trend: diff * betterWhen > 0 ? 1 : -1, text: format(Math.abs(diff)), previous: format(previous) };
+    }
     function toSeasonGuestView(entry, avatars) {
         return {
             ...toGuestView$1(entry, entry.dropHeight.current, entry.position.current, avatars),
             skiDays: entry.skiDays.current,
             // Ski days of this season minus the previous season, null when there is no previous season to compare with.
             comparedToPreviousSeason: entry.skiDays.diff ?? null,
+            // More drop height is better.
+            dropHeightChange: seasonChange(entry.dropHeight.diff, 1, entry.dropHeight.previous, formatDropHeight),
+            // A lower position is better, so a negative difference is a move up.
+            positionChange: seasonChange(entry.position.diff, -1, entry.position.previous, String),
         };
     }
     /**

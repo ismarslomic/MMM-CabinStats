@@ -120,7 +120,10 @@ The card has two separate lists, because they show different metrics:
 - **Siste skidag** (the last day with a ski ride, as "i dag", "i går" or the weekday and date like "søndag 6. des."): the skiers of that day, with avatar, first name, position and drop
   of that day. A skier who did not ski that day is not in this list;
 - **Sesongen** (the current season): every skier of the season, with avatar, first name, position and drop of the
-  season, and the ski days ("2 skidager") with the change in ski days against the previous season (▲ more, ▼ fewer).
+  season, and the ski days ("2 skidager"). Each of the three has a small change against the previous season: ▲ in green is
+  better and ▼ in red is worse, and "=" is the same. For the ski days and the drop height more is better. For the
+  position a lower number is better, so ▲ means the skier moved up and the number is how many positions. A change is
+  left out when the backend has no previous season to compare with.
 
 The ski stats are fetched when the module starts and then every `updateInterval` (10 minutes by default), the same
 option as the cabin stats.

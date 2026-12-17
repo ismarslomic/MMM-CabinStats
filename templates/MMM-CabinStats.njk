@@ -38,6 +38,20 @@
 </li>
 {% endmacro %}
 
+{# A change in the season card, against the previous season: a soft arrow and the size. Up and green is better, down and red is worse. `labels` are the translation keys for better, worse and the same, read aloud. #}
+{% macro seasonChange(change, labels) %}
+{% if change %}
+  {% set label = { count: change.text, previous: change.previous } %}
+  {% if change.trend == 1 %}
+  <span class="cabin-ski-change cabin-ski-change-up" aria-label="{{ labels[0] | translate(label) }}">▲&nbsp;{{ change.text }}</span>
+  {% elif change.trend == -1 %}
+  <span class="cabin-ski-change cabin-ski-change-down" aria-label="{{ labels[1] | translate(label) }}">▼&nbsp;{{ change.text }}</span>
+  {% else %}
+  <span class="cabin-ski-change" aria-label="{{ labels[2] | translate(label) }}">=</span>
+  {% endif %}
+{% endif %}
+{% endmacro %}
+
 {# One skier of the ski rides: avatar, first name, position and drop. With season, the ski days and their change against the previous season are shown under the name. #}
 {% macro skiGuest(guest, season) %}
 <li class="cabin-ski-guest">
@@ -67,8 +81,19 @@
     {% endif %}
   </div>
 
+  {% if season %}
+  <div class="cabin-ski-metric cabin-ski-metric-position">
+    <span class="cabin-ski-position bright{% if guest.position == 1 %} cabin-ski-position-first{% endif %}" aria-label="{{ 'SKI_POSITION' | translate({ position: guest.position }) }}">#{{ guest.position }}</span>
+    {{ seasonChange(guest.positionChange, ['SKI_POSITION_UP', 'SKI_POSITION_DOWN', 'SKI_POSITION_SAME']) }}
+  </div>
+  <div class="cabin-ski-metric cabin-ski-metric-value">
+    <span class="cabin-ski-value bright">{{ guest.dropHeight }}<span class="cabin-ski-unit">&nbsp;m</span></span>
+    {{ seasonChange(guest.dropHeightChange, ['SKI_DROP_MORE', 'SKI_DROP_LESS', 'SKI_DROP_SAME']) }}
+  </div>
+  {% else %}
   <span class="cabin-ski-position bright{% if guest.position == 1 %} cabin-ski-position-first{% endif %}" aria-label="{{ 'SKI_POSITION' | translate({ position: guest.position }) }}">#{{ guest.position }}</span>
   <span class="cabin-ski-value bright">{{ guest.dropHeight }}<span class="cabin-ski-unit">&nbsp;m</span></span>
+  {% endif %}
 </li>
 {% endmacro %}
 
