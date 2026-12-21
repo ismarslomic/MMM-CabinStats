@@ -47,7 +47,7 @@
     "@rollup/plugin-commonjs": "^29.1.2",
     "@rollup/plugin-node-resolve": "^16.1.0",
     "@rollup/plugin-typescript": "^12.4.0",
-    "@types/magicmirror-module": "^2.16.6",
+    "@types/magicmirror-module": "^2.16.7",
     "@types/node": "^26.6.12",
     "@types/nunjucks": "^3.2.7",
     "@vitest/coverage-v8": "^5.1.2",
