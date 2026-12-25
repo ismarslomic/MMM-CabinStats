@@ -380,4 +380,34 @@ describe('Frontend ski view of a guest', () => {
     }
     expect(sendSocketNotificationMock).not.toHaveBeenCalled()
   })
+
+  it('renders the view, steps between the seasons and retries', () => {
+    const instance = register()
+    instance.start()
+    instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+    instance.renderOverlay = vi.fn()
+    const rendered = () => vi.mocked(instance.renderOverlay).mock.lastCall!
+    instance.openGuestView('guest-1')
+    expect(rendered()[0]).toBe('templates/ski-guest-view.njk')
+
+    instance.socketNotificationReceived('SKI_HISTORY_RESPONSE', {
+      identifier: 'module_1',
+      history: { 2026: skiRides, 2025: previousSeason },
+    })
+    rendered()[2].onSeasonStep!(-1)
+    expect(rendered()[1]).toMatchObject({ profile: { seasonName: '2025/2026' } })
+
+    // There is no season before the oldest one, so nothing is rendered again.
+    const renders = vi.mocked(instance.renderOverlay).mock.calls.length
+    rendered()[2].onSeasonStep!(-1)
+    expect(instance.renderOverlay).toHaveBeenCalledTimes(renders)
+
+    sendSocketNotificationMock.mockClear()
+    rendered()[2].onRetry()
+    expect(instance.state?.skiGuestView?.status).toBe('loading')
+    expect(sendSocketNotificationMock).toHaveBeenCalledExactlyOnceWith(
+      'SKI_HISTORY_REQUEST',
+      expect.objectContaining({ startYear: 2026 })
+    )
+  })
 })
