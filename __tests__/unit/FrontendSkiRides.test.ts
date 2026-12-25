@@ -410,4 +410,55 @@ describe('Frontend ski view of a guest', () => {
       expect.objectContaining({ startYear: 2026 })
     )
   })
+
+  it('logs an invalid history reply and keeps waiting', async () => {
+    const Log = await import('logger')
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    instance.socketNotificationReceived('SKI_HISTORY_RESPONSE', { identifier: 'module_1' })
+    instance.socketNotificationReceived('SKI_HISTORY_ERROR', null)
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats received an invalid ski history response')
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats received an invalid ski history error')
+    expect(instance.state?.skiGuestView?.status).toBe('loading')
+  })
+
+  it('logs a template that cannot be rendered', async () => {
+    const Log = await import('logger')
+    const instance = register()
+    instance.nunjucksEnvironment = () => ({
+      render: (_name, _context, callback) => callback(new Error('broken'), null),
+    })
+    instance.renderOverlay('templates/ski-guest-view.njk', {}, { onRetry: vi.fn() })
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats could not render templates/ski-guest-view.njk: broken')
+    expect(instance.guestOverlay).toBeUndefined()
+  })
+
+  it('does nothing when there is no view, state or season data left to work with', async () => {
+    const Log = await import('logger')
+    const instance = register()
+    // Before the start there is no state at all.
+    instance.closeGuestView()
+    instance.renderOverlay = vi.fn()
+    instance.renderSkiGuestView()
+    instance.renderGuestView()
+    expect(instance.renderOverlay).not.toHaveBeenCalled()
+
+    instance.start()
+    instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+    instance.openGuestView('guest-1')
+    // The summer came while the view was open, so there is no season to retry with.
+    instance.state!.skiRideStats = undefined
+    sendSocketNotificationMock.mockClear()
+    vi.mocked(instance.renderOverlay).mock.lastCall![2].onRetry()
+    expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+    expect(Log.error).not.toHaveBeenCalled()
+  })
+
+  it('logs a template that renders nothing', async () => {
+    const Log = await import('logger')
+    const instance = register()
+    instance.nunjucksEnvironment = () => ({ render: (_name, _context, callback) => callback(null, null) })
+    instance.renderOverlay('templates/ski-guest-view.njk', {}, { onRetry: vi.fn() })
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats could not render templates/ski-guest-view.njk: no output')
+  })
 })

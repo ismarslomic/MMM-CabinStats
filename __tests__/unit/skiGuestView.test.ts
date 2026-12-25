@@ -102,4 +102,28 @@ describe('buildSkiGuestOverlayModel', () => {
     expect(result.chart).toBeNull()
     expect(result.seasons).toEqual([])
   })
+
+  it('computes the average and the best day when the backend leaves them out', () => {
+    const season = history[2026].seasons[0]
+    const entries = season.entries.map(({ guestId, firstName, lastName, dropHeight, position, skiDays }) => ({
+      ...{ guestId, firstName, lastName, dropHeight, position, skiDays },
+    }))
+    const stats = { ...history[2026], seasons: [{ ...season, entries }] }
+    expect(profile({ history: { 2026: stats } }).summary).toMatchObject({
+      averagePerDay: '2\u00a0613',
+      bestDay: '3\u00a0682',
+    })
+    expect(profile({ history: { 2026: { ...stats, days: [] } } }).summary.bestDay).toBeNull()
+  })
+
+  it('shows the November column in November, also before anyone has skied', () => {
+    const now = new Date('2026-11-10T12:00:00')
+    expect(profile({ history: withDays([]) }, now).months.numbers[0]).toBe(11)
+  })
+
+  it('shows an empty season for a year that is not stored', () => {
+    const result = profile({ year: 2030 }, new Date('2030-11-10T12:00:00'))
+    expect(result.chart).toBeNull()
+    expect(result.months.rows).toEqual([])
+  })
 })
