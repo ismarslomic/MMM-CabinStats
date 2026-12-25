@@ -155,7 +155,8 @@ export function buildViewModel({
     // Not shown in the summer season, also when old stats are still in memory.
     const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars, seasonBrowse) : null
     const updated = skiRides && fetchedAt !== undefined ? ageSince(fetchedAt, today.getTime()) : null
-    return { ...emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed), skiRides, updated }
+    const empty = emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed)
+    return { ...empty, guestView: config.guestView, skiRides, updated }
   }
   if (liveStats === undefined) return emptyViewModel('empty', display, animationSpeed)
 

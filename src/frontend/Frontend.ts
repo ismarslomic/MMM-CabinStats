@@ -8,9 +8,12 @@ import {
   isGuestProfileResponse,
   isLiveStatsError,
   isLiveStatsResponse,
+  isSkiHistoryError,
+  isSkiHistoryResponse,
   isSkiRidesError,
   isSkiRidesResponse,
   LiveStatsRequest,
+  SkiHistoryRequest,
   SkiRidesRequest,
 } from '../types/Messages'
 import { buildViewModel } from './viewModel'
@@ -18,12 +21,14 @@ import { TemplateData, toTemplateData } from './display'
 import { clampIndex, nextIndex, rotatingGuestFacts } from './rotation'
 import { buildGuestOverlayModel, findGuest } from './guestView'
 import { toFactView } from './factView'
-import { createGuestOverlay, updateGuestOverlayFact } from './guestOverlay'
+import { createGuestOverlay, GuestOverlayHandlers, scrollToLatest, updateGuestOverlayFact } from './guestOverlay'
 import { yearMonthOf } from './guestProfile'
 import { GuestProfileStats } from '../types/GuestProfileStats'
 import { seasonWindow, skiSeasonWindow } from './skiSeason'
+import { adjacentSeason, buildSkiGuestOverlayModel } from './skiGuestView'
 import { seasonNavigation } from './skiRides'
 import { ageSince } from './age'
+import { SkiRideStats } from '../types/SkiRideStats'
 
 /**
  * How often a ski rides instance checks whether the age of its data ("for 4 minutter siden") has changed, in
@@ -217,6 +222,21 @@ const frontendModule: Omit<
           this.updateDom(0)
         }
       }
+    } else if (notificationIdentifier === SocketNotification.SKI_HISTORY_RESPONSE) {
+      if (!isSkiHistoryResponse(payload)) {
+        Log.error(`${this.name} received an invalid ski history response`)
+        return
+      }
+      this.finishSkiHistory(payload.identifier, payload.history)
+    } else if (notificationIdentifier === SocketNotification.SKI_HISTORY_ERROR) {
+      if (!isSkiHistoryError(payload)) {
+        Log.error(`${this.name} received an invalid ski history error`)
+        return
+      }
+      if (payload.identifier === this.identifier) {
+        Log.error(`${this.name} could not load ski history: ${payload.message}`)
+      }
+      this.finishSkiHistory(payload.identifier)
     } else {
       Log.error(`${this.name} received unknown socket notification: '${notificationIdentifier}'`)
     }
@@ -372,17 +392,121 @@ const frontendModule: Omit<
 
   openGuestView(guestId: string): void {
     const config = resolveConfig(this.config)
+    if (config.display === 'ski-rides') {
+      this.openSkiGuestView(guestId)
+      return
+    }
     const guest = findGuest(this.state?.liveStats, guestId)
     if (!this.state || !config.guestView || !hasApiBaseUrl(config) || !guest) return
 
     this.state.guestView = { guest, status: 'loading', factIndex: 0 }
+    this.listenForEscape()
+    this.renderGuestView()
+    this.startGuestViewTimeout()
+    this.requestGuestProfile(guestId)
+  },
+
+  listenForEscape(): void {
     this.documentKeyHandler ??= (event: KeyboardEvent) => {
       if (event.key === 'Escape') this.closeGuestView()
     }
     document.addEventListener('keydown', this.documentKeyHandler)
-    this.renderGuestView()
+  },
+
+  openSkiGuestView(guestId: string): void {
+    const config = resolveConfig(this.config)
+    const state = this.state
+    if (!state?.skiRideStats || !config.guestView || !hasApiBaseUrl(config)) return
+    const navigation = seasonNavigation(state.skiRideStats, {
+      seasons: state.skiSeasons ?? {},
+      viewedYear: state.viewedSeasonYear,
+    })
+    // The latest day and the season list hold different guests, so look in both.
+    const guest = [
+      ...state.skiRideStats.days.flatMap((day) => day.entries),
+      ...[state.skiRideStats, ...Object.values(state.skiSeasons ?? {})].flatMap((stats) =>
+        stats.seasons.flatMap((season) => season.entries)
+      ),
+    ].find((entry) => entry.guestId === guestId)
+    if (!navigation || !guest) return
+
+    state.skiGuestView = {
+      guestId,
+      firstName: guest.firstName,
+      lastName: guest.lastName,
+      avatarUrl: state.skiRideAvatars?.[guestId] ?? null,
+      status: 'loading',
+      // The view opens on the season the card shows.
+      year: navigation.shownYear,
+    }
+    this.listenForEscape()
+    this.renderSkiGuestView()
     this.startGuestViewTimeout()
-    this.requestGuestProfile(guestId)
+    this.requestSkiHistory(navigation.currentYear)
+  },
+
+  requestSkiHistory(startYear: number): void {
+    const request: SkiHistoryRequest = { identifier: this.identifier, config: this.config, startYear }
+    this.sendSocketNotification(SocketNotification.SKI_HISTORY_REQUEST, request)
+  },
+
+  finishSkiHistory(identifier: string, history?: Record<number, SkiRideStats>): void {
+    // A reply for a view that was closed in the meantime is stale.
+    const view = this.state?.skiGuestView
+    if (identifier !== this.identifier || view?.status !== 'loading') return
+    view.status = history ? 'loaded' : 'error'
+    view.history = history
+    this.renderSkiGuestView()
+  },
+
+  renderSkiGuestView(): void {
+    const view = this.state?.skiGuestView
+    if (!view) return
+    this.renderOverlay('templates/ski-guest-view.njk', buildSkiGuestOverlayModel(view, new Date()), {
+      onRetry: () => {
+        const navigation = seasonNavigation(this.state?.skiRideStats)
+        if (!navigation) return
+        view.status = 'loading'
+        this.renderSkiGuestView()
+        this.requestSkiHistory(navigation.currentYear)
+      },
+      onSeasonStep: (step) => {
+        const year = adjacentSeason(view, step)
+        if (year === undefined) return
+        view.year = year
+        this.renderSkiGuestView()
+      },
+    })
+  },
+
+  /** Renders a full-screen view into `document.body`, replacing the open one. */
+  renderOverlay(
+    template: string,
+    model: object,
+    handlers: Pick<GuestOverlayHandlers, 'onRetry' | 'onSeasonStep'>
+  ): void {
+    const renderId = ++this.guestViewRenderCount
+    this.nunjucksEnvironment().render(template, model, (error, html) => {
+      // The view may have been closed, or rendered again, while the template was loading.
+      if (renderId !== this.guestViewRenderCount) return
+      if (error || html === null) {
+        Log.error(`${this.name} could not render ${template}: ${error?.message ?? 'no output'}`)
+        return
+      }
+      const overlay = createGuestOverlay(html, {
+        ...handlers,
+        onClose: () => this.closeGuestView(),
+        onActivity: () => this.startGuestViewTimeout(),
+      })
+      if (this.guestOverlay) {
+        this.guestOverlay.replaceWith(overlay)
+      } else {
+        document.body.append(overlay)
+      }
+      this.guestOverlay = overlay
+      scrollToLatest(overlay)
+      overlay.querySelector<HTMLElement>('.cabin-overlay-close')?.focus()
+    })
   },
 
   closeGuestView(): void {
@@ -396,41 +520,25 @@ const frontendModule: Omit<
     this.guestViewRenderCount++
     this.guestOverlay?.remove()
     this.guestOverlay = undefined
-    if (this.state) this.state.guestView = undefined
+    if (this.state) {
+      this.state.guestView = undefined
+      this.state.skiGuestView = undefined
+    }
   },
 
   renderGuestView(): void {
     const guestView = this.state?.guestView
     if (!guestView) return
-    const renderId = ++this.guestViewRenderCount
     const model = buildGuestOverlayModel(guestView, resolveConfig(this.config).apiBaseUrl, yearMonthOf(new Date()))
-
-    this.nunjucksEnvironment().render('templates/guest-view.njk', model, (error, html) => {
-      // The view may have been closed, or rendered again, while the template was loading.
-      if (renderId !== this.guestViewRenderCount || this.state?.guestView !== guestView) return
-      if (error || html === null) {
-        Log.error(`${this.name} could not render the guest view: ${error?.message ?? 'no output'}`)
-        return
-      }
-      const overlay = createGuestOverlay(html, {
-        onClose: () => this.closeGuestView(),
-        onRetry: () => {
-          this.stopGuestViewFactRotation()
-          guestView.status = 'loading'
-          guestView.profile = undefined
-          guestView.factIndex = 0
-          this.renderGuestView()
-          this.requestGuestProfile(guestView.guest.guestId)
-        },
-        onActivity: () => this.startGuestViewTimeout(),
-      })
-      if (this.guestOverlay) {
-        this.guestOverlay.replaceWith(overlay)
-      } else {
-        document.body.append(overlay)
-      }
-      this.guestOverlay = overlay
-      overlay.querySelector<HTMLElement>('.cabin-overlay-close')?.focus()
+    this.renderOverlay('templates/guest-view.njk', model, {
+      onRetry: () => {
+        this.stopGuestViewFactRotation()
+        guestView.status = 'loading'
+        guestView.profile = undefined
+        guestView.factIndex = 0
+        this.renderGuestView()
+        this.requestGuestProfile(guestView.guest.guestId)
+      },
     })
   },
 

@@ -427,6 +427,57 @@ test.describe('MMM-CabinStats ski rides', () => {
       await expect(images.first()).toHaveAttribute('src', /^data:image\/png;base64,/)
     })
 
+    test.describe('ski view of a guest', () => {
+      // The mirror is a portrait 1440x2560 screen, and the view is drawn for it.
+      test.use({ viewport: { width: 1440, height: 2560 } })
+
+      test('opens from an avatar, browses the seasons and closes', async ({ page }) => {
+        await skiRides(page)
+          .getByRole('region', { name: 'Sesongen 2026/2027' })
+          .getByRole('button', { name: 'Vis statistikk for Anna' })
+          .click()
+
+        const dialog = page.getByRole('dialog', { name: 'Skistatistikk for Anna Testesen' })
+        await expect(dialog.getByRole('heading', { level: 2, name: '#1 Anna Testesen' })).toBeVisible()
+        await expect(dialog.locator('.cabin-skiview-total-number')).toHaveText('5\u00a0225')
+        await expect(dialog.getByRole('list', { name: 'Høydemeter per skidag' }).getByRole('listitem')).toHaveCount(2)
+        // Nothing may overflow, so the whole view is visible without scrolling.
+        expect(await dialog.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(true)
+
+        await dialog.getByRole('button', { name: 'Forrige sesong' }).click()
+        await expect(dialog.getByText('2025/2026')).toBeVisible()
+        await expect(dialog.locator('.cabin-skiview-total-number')).toHaveText('45\u00a0225')
+        await expect(dialog.getByRole('button', { name: 'Neste sesong' })).toBeEnabled()
+
+        await dialog.getByRole('button', { name: 'Lukk' }).click()
+        await expect(dialog).toHaveCount(0)
+      })
+    })
+
+    test.describe('ski view chart', () => {
+      test.use({ viewport: { width: 1440, height: 2560 }, hasTouch: true })
+
+      test('starts at the latest ski day and can be dragged back to earlier ones', async ({ page }) => {
+        await skiRides(page)
+          .getByRole('region', { name: 'Sesongen 2026/2027' })
+          .getByRole('button', { name: 'Vis statistikk for Anna' })
+          .click()
+        const chart = page.getByRole('dialog').locator('.cabin-skiview-scroll')
+        await expect(chart).toBeVisible()
+        // The fixture has too few days to scroll, so widen the chart as a long season does.
+        await chart.locator('svg').evaluate((svg) => (svg.style.width = '200%'))
+        await chart.evaluate((node) => (node.scrollLeft = node.scrollWidth))
+        const end = await chart.evaluate((node) => node.scrollLeft)
+
+        const box = (await chart.boundingBox())!
+        await page.mouse.move(box.x + 200, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.mouse.move(box.x + 600, box.y + box.height / 2, { steps: 5 })
+        await page.mouse.up()
+        expect(await chart.evaluate((node) => node.scrollLeft)).toBeLessThan(end - 300)
+      })
+    })
+
     test('does not change the other instances', async ({ page }) => {
       // The four stats instances with a backend render a region; the config error instance renders none.
       await expect(regions(page)).toHaveCount(4)

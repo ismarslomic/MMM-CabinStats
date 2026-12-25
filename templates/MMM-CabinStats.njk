@@ -53,14 +53,18 @@
 {% endmacro %}
 
 {# One skier of the ski rides: avatar, first name, position and drop. With season, the ski days and their change against the previous season are shown under the name. #}
-{% macro skiGuest(guest, season) %}
+{% macro skiGuest(guest, season, interactive) %}
 <li class="cabin-ski-guest">
+  {% if interactive %}
+  <button type="button" class="cabin-guest-button cabin-ski-guest-button" data-cabin-guest-id="{{ guest.guestId }}" aria-label="{{ 'OPEN_GUEST_STATS' | translate({ name: guest.firstName | escape }) }}">
+  {% endif %}
   <div class="cabin-avatar cabin-avatar-small">
     <span class="cabin-avatar-initials" aria-hidden="true">{{ guest.initials }}</span>
     {% if guest.avatarUrl %}
     <img class="cabin-avatar-image" src="{{ guest.avatarUrl }}" alt="">
     {% endif %}
   </div>
+  {% if interactive %}</button>{% endif %}
 
   <div class="cabin-ski-name">
     <div class="medium bright">{{ guest.firstName }}</div>
@@ -149,7 +153,7 @@
     <section class="cabin-ski-section" aria-label="{{ 'SKI_DAY_HEADING' | translate({ day: skiRides.latestDayLabel }) }}">
       <h3 class="cabin-ski-heading small">{{ 'SKI_DAY_HEADING' | translate({ day: skiRides.latestDayLabel }) }}</h3>
       <ul class="cabin-ski-guests">
-        {% for guest in skiRides.dayGuests %}{{ skiGuest(guest) }}{% endfor %}
+        {% for guest in skiRides.dayGuests %}{{ skiGuest(guest, false, guestView) }}{% endfor %}
       </ul>
     </section>
     {% endif %}
@@ -171,7 +175,7 @@
         {% endif %}
       </div>
       <ul class="cabin-ski-guests">
-        {% for guest in skiRides.seasonGuests %}{{ skiGuest(guest, true) }}{% endfor %}
+        {% for guest in skiRides.seasonGuests %}{{ skiGuest(guest, true, guestView) }}{% endfor %}
       </ul>
     </section>
 

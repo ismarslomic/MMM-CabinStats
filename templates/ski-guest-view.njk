@@ -1,0 +1,133 @@
+{#
+  The full-screen ski view of a guest. Like guest-view.njk it is rendered by Frontend.ts, with the SkiGuestOverlayModel,
+  and inserted into document.body. Names from the backend are escaped before they go through `translate`.
+#}
+{% macro days(count) %}{% if count == 1 %}{{ 'SKI_DAYS_ONE' | translate }}{% else %}{{ 'SKI_DAYS_OTHER' | translate({ count: count }) }}{% endif %}{% endmacro %}
+
+{% macro seasonButton(action, label, path, enabled) %}
+<button type="button" class="cabin-glass-button cabin-skiview-nav{% if not enabled %} cabin-skiview-nav-hidden{% endif %}" data-cabin-action="{{ action }}" aria-label="{{ label | translate }}"{% if not enabled %} disabled{% endif %}>
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="{{ path }}"/></svg>
+</button>
+{% endmacro %}
+
+<div class="cabin-overlay cabin-skiview" role="dialog" aria-modal="true" aria-label="{{ 'SKI_VIEW_LABEL' | translate({ name: fullName | escape }) }}">
+  <button type="button" class="cabin-overlay-close cabin-glass-button" data-cabin-action="close" aria-label="{{ 'CLOSE' | translate }}">✕</button>
+
+  <div class="cabin-avatar cabin-avatar-large">
+    <span class="cabin-avatar-initials" aria-hidden="true">{{ initials }}</span>
+    {% if avatarUrl %}<img class="cabin-avatar-image" src="{{ avatarUrl }}" alt="">{% endif %}
+  </div>
+  <h2 class="cabin-overlay-name bright">
+    {% if profile and profile.summary.position %}<span class="cabin-skiview-rank{% if profile.summary.position == 1 %} cabin-skiview-first{% endif %}">#{{ profile.summary.position }}</span> {% endif %}{{ fullName }}
+  </h2>
+
+  {% if status == 'loading' %}
+  <div class="cabin-overlay-body">
+    <p class="cabin-overlay-status dimmed" role="status">{{ 'GUEST_PROFILE_LOADING' | translate }}</p>
+  </div>
+  {% elif status == 'error' %}
+  <div class="cabin-overlay-body">
+    <p class="cabin-overlay-status bright" role="alert">{{ 'GUEST_PROFILE_ERROR' | translate }}</p>
+    <button type="button" class="cabin-overlay-button" data-cabin-action="retry">{{ 'GUEST_PROFILE_RETRY' | translate }}</button>
+  </div>
+  {% elif profile %}
+  <div class="cabin-skiview-season">
+    {{ seasonButton('previous-season', 'SKI_SEASON_PREVIOUS', 'M10 3 5 8l5 5', profile.canGoPrevious) }}
+    <span class="cabin-skiview-season-name bright">{{ profile.seasonName }}</span>
+    {{ seasonButton('next-season', 'SKI_SEASON_NEXT', 'm6 3 5 5-5 5', profile.canGoNext) }}
+  </div>
+
+  <p class="cabin-skiview-total">
+    <span class="cabin-skiview-total-number">{{ profile.summary.dropHeight }}</span>
+    <span class="cabin-skiview-total-label bright">{{ 'SKI_VIEW_TOTAL_LABEL' | translate }} <span class="cabin-skiview-first">{{ days(profile.summary.skiDays) }}</span></span>
+  </p>
+
+  {% set chart = profile.chart %}
+  {% if chart %}
+  <figure class="cabin-skiview-chart">
+    <div class="cabin-skiview-scroll" data-cabin-scroll>
+      <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" style="width: {{ chart.widthPercent }}%" role="list" aria-label="{{ 'SKI_VIEW_CHART_LABEL' | translate }}">
+        <line class="cabin-skiview-axis" x1="0" x2="{{ chart.width }}" y1="{{ chart.axis }}" y2="{{ chart.axis }}"/>
+        <polyline class="cabin-skiview-line" points="{{ chart.line }}"/>
+        {% for point in chart.points %}
+        <g role="listitem" class="{% if point.isLatest %}cabin-skiview-latest{% endif %}">
+          <circle class="cabin-skiview-point" cx="{{ point.x }}" cy="{{ point.y }}" r="10"/>
+          <text class="cabin-skiview-point-position{% if point.position == 1 %} cabin-skiview-first{% endif %}" x="{{ point.x }}" y="{{ point.y - 54 }}">#{{ point.position }}</text>
+          <text class="cabin-skiview-point-value" x="{{ point.x }}" y="{{ point.y - 22 }}">{{ point.dropHeight }}</text>
+          <text class="cabin-skiview-point-date" x="{{ point.x }}" y="{{ chart.axis + 30 }}">{{ point.date }}</text>
+        </g>
+        {% endfor %}
+      </svg>
+    </div>
+    {% if chart.scrollable %}<figcaption class="cabin-skiview-caption">{{ 'SKI_VIEW_CHART_CAPTION' | translate }}</figcaption>{% endif %}
+  </figure>
+  {% else %}
+  <p class="cabin-overlay-status cabin-skiview-empty dimmed">{{ 'SKI_VIEW_NO_DAYS' | translate }}</p>
+  {% endif %}
+
+  <section class="cabin-skiview-section" aria-label="{{ 'SKI_VIEW_HISTORY' | translate }}">
+    <h3 class="cabin-skiview-title bright">{{ 'SKI_VIEW_HISTORY' | translate }}</h3>
+    <p class="cabin-skiview-subtitle">{{ ('SKI_VIEW_HISTORY_SUBTITLE' if profile.months.rows.length > 1 else 'SKI_VIEW_HISTORY_SINGLE') | translate }}</p>
+    <table class="cabin-skiview-months">
+      <thead>
+        <tr>
+          <td class="cabin-skiview-months-corner"></td>
+          {% for number in profile.months.numbers %}<th scope="col">{{ ('MONTH_SHORT_' + number) | translate }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in profile.months.rows %}
+        <tr>
+          <th scope="row">{{ row.label }}</th>
+          {% for cell in row.cells %}
+          <td class="cabin-skiview-month" data-level="{{ cell.level }}" data-state="{{ 'future' if cell.dropHeight === null else 'past' }}">{{ '–' if cell.dropHeight === null else cell.dropHeight }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if profile.seasons.length %}
+  <section class="cabin-skiview-section" aria-label="{{ 'SKI_VIEW_ALL_SEASONS' | translate }}">
+    <h3 class="cabin-skiview-subtitle">{{ 'SKI_VIEW_ALL_SEASONS' | translate }}</h3>
+    <table class="cabin-skiview-seasons" style="--cabin-seasons: {{ profile.seasons.length }}">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'SKI_VIEW_COLUMN_SEASON' | translate }}</th>
+          <th scope="col">{{ 'SKI_VIEW_COLUMN_POSITION' | translate }}</th>
+          <th scope="col" colspan="2" class="cabin-skiview-drop-heading">{{ 'SKI_VIEW_COLUMN_DROP' | translate }}</th>
+          <th scope="col">{{ 'SKI_VIEW_COLUMN_DAYS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in profile.seasons %}
+        <tr{% if row.isShown %} class="cabin-skiview-shown" aria-current="true"{% endif %}>
+          <th scope="row">{{ row.label }}</th>
+          <td class="{% if row.position == 1 %}cabin-skiview-first{% endif %}">#{{ row.position }}</td>
+          <td class="cabin-skiview-drop">{{ row.dropHeight }}</td>
+          <td class="cabin-skiview-bar-cell" aria-hidden="true"><span class="cabin-skiview-bar"><span style="width: {{ row.share }}%"></span></span></td>
+          <td>{{ row.skiDays }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <ul class="cabin-tiles cabin-tiles-primary cabin-skiview-tiles">
+    <li class="cabin-tile">
+      <span class="cabin-tile-value">{{ profile.summary.skiDays }}</span>
+      <span class="cabin-tile-label">{{ 'SKI_VIEW_TILE_DAYS' | translate }}</span>
+    </li>
+    <li class="cabin-tile">
+      <span class="cabin-tile-value">{{ profile.summary.averagePerDay or '–' }}</span>
+      <span class="cabin-tile-label">{{ 'SKI_VIEW_TILE_AVERAGE' | translate }}</span>
+    </li>
+    <li class="cabin-tile">
+      <span class="cabin-tile-value">{{ profile.summary.bestDay or '–' }}</span>
+      <span class="cabin-tile-label">{{ 'SKI_VIEW_TILE_BEST' | translate }}</span>
+    </li>
+  </ul>
+  {% endif %}
+</div>

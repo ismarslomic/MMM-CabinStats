@@ -666,6 +666,10 @@ div.MMM-CabinStats {
   gap: 10px;
 }
 
+.cabin-ski-guest-button {
+  flex: none;
+}
+
 .cabin-ski-guest .cabin-avatar {
   flex: none;
   border-color: rgb(255 255 255 / 70%);
@@ -766,4 +770,308 @@ div.MMM-CabinStats {
   color: rgb(255 255 255 / 60%);
   font-size: 0.75em;
   text-align: left;
+}
+
+/*
+ * The ski view of a guest: the same full-screen overlay as the guest view, with its own colours. Sizes are multiples of
+ * --cabin-u, like there.
+ */
+.cabin-skiview {
+  --cabin-ski-mint: #5ef2cb;
+  --cabin-ski-yellow: #fff21f;
+  --cabin-avatar-large: calc(13 * var(--cabin-u));
+
+  gap: calc(1.4 * var(--cabin-u));
+  padding: calc(3 * var(--cabin-u)) calc(5 * var(--cabin-u));
+}
+
+.cabin-skiview > * {
+  flex: none;
+}
+
+.cabin-skiview > .cabin-overlay-body {
+  flex: 1;
+}
+
+.cabin-skiview-first {
+  color: var(--cabin-ski-yellow);
+  fill: var(--cabin-ski-yellow);
+}
+
+.cabin-skiview-rank {
+  font-weight: 700;
+}
+
+/* Glass discs, like the season buttons of the ski rides card. Used by both full-screen views. */
+.cabin-glass-button {
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgb(255 255 255 / 24%) 0%, rgb(255 255 255 / 6%) 60%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cabin-skiview .cabin-glass-button:focus-visible {
+  outline: 2px solid var(--cabin-ski-mint);
+  outline-offset: 4px;
+}
+
+.cabin-skiview-season {
+  display: flex;
+  align-items: center;
+  gap: calc(3.5 * var(--cabin-u));
+}
+
+.cabin-skiview-season-name {
+  font-size: calc(3.8 * var(--cabin-u));
+  font-variant-numeric: tabular-nums;
+}
+
+.cabin-skiview-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(6.5 * var(--cabin-u));
+  height: calc(6.5 * var(--cabin-u));
+  padding: 0;
+}
+
+.cabin-skiview-nav svg {
+  width: 45%;
+  height: 45%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.cabin-skiview-nav-hidden {
+  visibility: hidden;
+}
+
+.cabin-skiview-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+}
+
+.cabin-skiview-total-number {
+  color: var(--cabin-ski-mint);
+  font-size: calc(17 * var(--cabin-u));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cabin-skiview-total-label {
+  font-size: calc(4.4 * var(--cabin-u));
+}
+
+.cabin-skiview-chart {
+  width: 100%;
+  margin: 0;
+}
+
+.cabin-skiview-scroll {
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  cursor: grab;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  user-select: none;
+}
+
+.cabin-skiview-chart svg {
+  display: block;
+}
+
+.cabin-skiview-chart text {
+  fill: #fff;
+  font-size: 27px;
+  text-anchor: middle;
+}
+
+.cabin-skiview-chart .cabin-skiview-point-position {
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.cabin-skiview-chart .cabin-skiview-point-position.cabin-skiview-first {
+  fill: var(--cabin-ski-yellow);
+}
+
+.cabin-skiview-axis {
+  stroke: rgb(255 255 255 / 70%);
+  stroke-width: 2;
+}
+
+.cabin-skiview-line {
+  fill: none;
+  stroke: var(--cabin-ski-mint);
+  stroke-width: 4;
+}
+
+.cabin-skiview-point {
+  fill: var(--cabin-ski-mint);
+}
+
+.cabin-skiview-latest .cabin-skiview-point {
+  fill: var(--cabin-ski-yellow);
+}
+
+.cabin-skiview-caption {
+  color: #bbb;
+  font-size: calc(2.6 * var(--cabin-u));
+  text-align: center;
+}
+
+.cabin-skiview .cabin-skiview-empty {
+  padding: calc(8 * var(--cabin-u)) 0;
+}
+
+.cabin-skiview-section {
+  /* The height that is left is shared equally above the sections and the tiles. */
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(0.6 * var(--cabin-u));
+  width: 100%;
+}
+
+.cabin-skiview-title,
+.cabin-skiview-subtitle {
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.cabin-skiview-title {
+  font-size: calc(3.5 * var(--cabin-u));
+  font-weight: 700;
+  letter-spacing: 0.25em;
+}
+
+.cabin-skiview-subtitle {
+  color: #aaa;
+  font-size: calc(2.7 * var(--cabin-u));
+  font-weight: 400;
+}
+
+.cabin-skiview-months,
+.cabin-skiview-seasons {
+  width: 100%;
+  font-size: calc(2.7 * var(--cabin-u));
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.cabin-skiview-months {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: calc(0.7 * var(--cabin-u));
+}
+
+.cabin-skiview-months th {
+  font-weight: 400;
+  text-align: center;
+}
+
+.cabin-skiview-months-corner {
+  width: calc(9 * var(--cabin-u));
+}
+
+.cabin-skiview-month {
+  height: calc(4.4 * var(--cabin-u));
+  border-radius: calc(0.8 * var(--cabin-u));
+  background: #183d2c;
+  text-align: center;
+}
+
+.cabin-skiview-month[data-level='2'] {
+  background: #23874a;
+}
+
+.cabin-skiview-month[data-level='3'] {
+  background: #7fd98a;
+  color: #000;
+}
+
+.cabin-skiview-month[data-level='4'] {
+  background: #d6fa7c;
+  color: #000;
+  font-weight: 700;
+}
+
+.cabin-skiview-month[data-state='future'] {
+  background: #222;
+}
+
+/* Row height shrinks when there are more than eight seasons, so the view keeps fitting the screen. */
+.cabin-skiview-seasons {
+  --cabin-row: min(calc(3.6 * var(--cabin-u)), calc(29 * var(--cabin-u) / var(--cabin-seasons)));
+
+  border-collapse: collapse;
+}
+
+.cabin-skiview-seasons th,
+.cabin-skiview-seasons td {
+  height: var(--cabin-row);
+  padding: 0 calc(1 * var(--cabin-u));
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cabin-skiview-seasons tbody tr {
+  background: rgb(255 255 255 / 5%);
+}
+
+.cabin-skiview-seasons .cabin-skiview-drop {
+  width: calc(13 * var(--cabin-u));
+  text-align: right;
+}
+
+.cabin-skiview-seasons .cabin-skiview-drop-heading {
+  padding-left: calc(3 * var(--cabin-u));
+  text-align: left;
+}
+
+.cabin-skiview-bar-cell {
+  width: 40%;
+}
+
+.cabin-skiview-bar {
+  display: block;
+  height: calc(1.8 * var(--cabin-u));
+  overflow: hidden;
+  border-radius: calc(1 * var(--cabin-u));
+  background: #183d2c;
+}
+
+.cabin-skiview-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cabin-ski-mint);
+}
+
+.cabin-skiview-seasons .cabin-skiview-shown th,
+.cabin-skiview-seasons .cabin-skiview-shown td {
+  color: var(--cabin-ski-yellow);
+  font-weight: 700;
+}
+
+.cabin-skiview-shown .cabin-skiview-bar span {
+  background: var(--cabin-ski-yellow);
+}
+
+.cabin-skiview .cabin-skiview-tiles {
+  margin-top: auto;
+}
+
+.cabin-skiview-tiles .cabin-tile-value {
+  color: var(--cabin-ski-mint);
 }

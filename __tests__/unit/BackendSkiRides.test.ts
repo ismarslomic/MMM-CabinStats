@@ -117,6 +117,60 @@ describe('Backend ski rides', () => {
   })
 })
 
+describe('Backend ski history', () => {
+  let helper: NodeHelperModule
+  let send: MockedFunction<typeof helper.sendSocketNotification>
+  let fetchMock: ReturnType<typeof vi.fn>
+  const historyRequest = { identifier: 'module_1', config, startYear: 2025 }
+
+  beforeEach(() => {
+    helper = new Helper()
+    Object.assign(helper, { name: 'MMM-CabinStats' })
+    send = helper.sendSocketNotification as MockedFunction<typeof helper.sendSocketNotification>
+    // No seasons at all, so there is no earlier one to go to.
+    fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...skiRides, seasons: [] })))
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  test('replies with the seasons by the year they start in', async () => {
+    helper.socketNotificationReceived(SocketNotification.SKI_HISTORY_REQUEST, historyRequest)
+    await flush()
+    expect(send).toHaveBeenCalledExactlyOnceWith(SocketNotification.SKI_HISTORY_RESPONSE, {
+      identifier: 'module_1',
+      history: { 2025: { ...skiRides, seasons: [] } },
+    })
+  })
+
+  test.each([null, { identifier: 'module_1', config }, { identifier: 'module_1', config, startYear: '2025' }])(
+    'ignores malformed requests: %p',
+    async (payload) => {
+      helper.socketNotificationReceived(SocketNotification.SKI_HISTORY_REQUEST, payload)
+      await flush()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    }
+  )
+
+  test('replies with an error without a valid apiBaseUrl or when the backend is down', async () => {
+    helper.socketNotificationReceived(SocketNotification.SKI_HISTORY_REQUEST, { ...historyRequest, config: {} })
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    helper.socketNotificationReceived(SocketNotification.SKI_HISTORY_REQUEST, historyRequest)
+    await flush()
+    expect(send.mock.calls).toEqual([
+      [
+        SocketNotification.SKI_HISTORY_ERROR,
+        { identifier: 'module_1', message: expect.stringContaining('apiBaseUrl') },
+      ],
+      [SocketNotification.SKI_HISTORY_ERROR, { identifier: 'module_1', message: expect.stringContaining('failed') }],
+    ])
+  })
+})
+
 describe('fetchGuestAvatars', () => {
   const options = { apiBaseUrl: 'http://backend.example:8080', requestTimeout: 5000 }
 

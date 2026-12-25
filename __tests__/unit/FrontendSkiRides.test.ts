@@ -311,3 +311,154 @@ describe('Frontend display ski-rides', () => {
     })
   })
 })
+
+describe('Frontend ski view of a guest', () => {
+  beforeEach(async () => {
+    vi.resetModules()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-15T18:34:00'))
+    vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+    await import('../../src/frontend/Frontend')
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** An instance with ski rides, whose views are not rendered: there is no DOM here. */
+  function loaded(configOverrides: Record<string, unknown> = {}) {
+    const instance = register(configOverrides)
+    instance.renderSkiGuestView = vi.fn()
+    instance.start()
+    instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+    sendSocketNotificationMock.mockClear()
+    return instance
+  }
+
+  it('opens the ski view from an avatar and requests the history once', () => {
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    expect(instance.state?.skiGuestView).toMatchObject({ firstName: 'Anna', status: 'loading', year: 2026 })
+    expect(sendSocketNotificationMock).toHaveBeenCalledExactlyOnceWith('SKI_HISTORY_REQUEST', {
+      identifier: 'module_1',
+      config: instance.config,
+      startYear: 2026,
+    })
+
+    instance.socketNotificationReceived('SKI_HISTORY_RESPONSE', {
+      identifier: 'module_1',
+      history: { 2026: skiRides, 2025: previousSeason },
+    })
+    expect(instance.state?.skiGuestView?.status).toBe('loaded')
+  })
+
+  it('shows the error state, and ignores replies for other instances', () => {
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    instance.socketNotificationReceived('SKI_HISTORY_ERROR', { identifier: 'module_2', message: 'nope' })
+    expect(instance.state?.skiGuestView?.status).toBe('loading')
+    instance.socketNotificationReceived('SKI_HISTORY_ERROR', { identifier: 'module_1', message: 'nope' })
+    expect(instance.state?.skiGuestView?.status).toBe('error')
+  })
+
+  it('closes by itself after the timeout', () => {
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    vi.advanceTimersByTime(60_000)
+    expect(instance.state?.skiGuestView).toBeUndefined()
+  })
+
+  it('does not open with guestView off or for an unknown guest', () => {
+    for (const [instance, guestId] of [
+      [loaded({ guestView: false }), 'guest-1'],
+      [loaded(), 'nobody'],
+    ] as const) {
+      instance.openGuestView(guestId)
+      expect(instance.state?.skiGuestView).toBeUndefined()
+    }
+    expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+  })
+
+  it('renders the view, steps between the seasons and retries', () => {
+    const instance = register()
+    instance.start()
+    instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+    instance.renderOverlay = vi.fn()
+    const rendered = () => vi.mocked(instance.renderOverlay).mock.lastCall!
+    instance.openGuestView('guest-1')
+    expect(rendered()[0]).toBe('templates/ski-guest-view.njk')
+
+    instance.socketNotificationReceived('SKI_HISTORY_RESPONSE', {
+      identifier: 'module_1',
+      history: { 2026: skiRides, 2025: previousSeason },
+    })
+    rendered()[2].onSeasonStep!(-1)
+    expect(rendered()[1]).toMatchObject({ profile: { seasonName: '2025/2026' } })
+
+    // There is no season before the oldest one, so nothing is rendered again.
+    const renders = vi.mocked(instance.renderOverlay).mock.calls.length
+    rendered()[2].onSeasonStep!(-1)
+    expect(instance.renderOverlay).toHaveBeenCalledTimes(renders)
+
+    sendSocketNotificationMock.mockClear()
+    rendered()[2].onRetry()
+    expect(instance.state?.skiGuestView?.status).toBe('loading')
+    expect(sendSocketNotificationMock).toHaveBeenCalledExactlyOnceWith(
+      'SKI_HISTORY_REQUEST',
+      expect.objectContaining({ startYear: 2026 })
+    )
+  })
+
+  it('logs an invalid history reply and keeps waiting', async () => {
+    const Log = await import('logger')
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    instance.socketNotificationReceived('SKI_HISTORY_RESPONSE', { identifier: 'module_1' })
+    instance.socketNotificationReceived('SKI_HISTORY_ERROR', null)
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats received an invalid ski history response')
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats received an invalid ski history error')
+    expect(instance.state?.skiGuestView?.status).toBe('loading')
+  })
+
+  it('logs a template that cannot be rendered', async () => {
+    const Log = await import('logger')
+    const instance = register()
+    instance.nunjucksEnvironment = () => ({
+      render: (_name, _context, callback) => callback(new Error('broken'), null),
+    })
+    instance.renderOverlay('templates/ski-guest-view.njk', {}, { onRetry: vi.fn() })
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats could not render templates/ski-guest-view.njk: broken')
+    expect(instance.guestOverlay).toBeUndefined()
+  })
+
+  it('does nothing when there is no view, state or season data left to work with', async () => {
+    const Log = await import('logger')
+    const instance = register()
+    // Before the start there is no state at all.
+    instance.closeGuestView()
+    instance.renderOverlay = vi.fn()
+    instance.renderSkiGuestView()
+    instance.renderGuestView()
+    expect(instance.renderOverlay).not.toHaveBeenCalled()
+
+    instance.start()
+    instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+    instance.openGuestView('guest-1')
+    // The summer came while the view was open, so there is no season to retry with.
+    instance.state!.skiRideStats = undefined
+    sendSocketNotificationMock.mockClear()
+    vi.mocked(instance.renderOverlay).mock.lastCall![2].onRetry()
+    expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+    expect(Log.error).not.toHaveBeenCalled()
+  })
+
+  it('logs a template that renders nothing', async () => {
+    const Log = await import('logger')
+    const instance = register()
+    instance.nunjucksEnvironment = () => ({ render: (_name, _context, callback) => callback(null, null) })
+    instance.renderOverlay('templates/ski-guest-view.njk', {}, { onRetry: vi.fn() })
+    expect(Log.error).toHaveBeenCalledWith('MMM-CabinStats could not render templates/ski-guest-view.njk: no output')
+  })
+})
