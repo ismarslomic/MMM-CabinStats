@@ -311,3 +311,73 @@ describe('Frontend display ski-rides', () => {
     })
   })
 })
+
+describe('Frontend ski view of a guest', () => {
+  beforeEach(async () => {
+    vi.resetModules()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-15T18:34:00'))
+    vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+    await import('../../src/frontend/Frontend')
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** An instance with ski rides, whose views are not rendered: there is no DOM here. */
+  function loaded(configOverrides: Record<string, unknown> = {}) {
+    const instance = register(configOverrides)
+    instance.renderSkiGuestView = vi.fn()
+    instance.start()
+    instance.socketNotificationReceived('SKI_RIDES_RESPONSE', response())
+    sendSocketNotificationMock.mockClear()
+    return instance
+  }
+
+  it('opens the ski view from an avatar and requests the history once', () => {
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    expect(instance.state?.skiGuestView).toMatchObject({ firstName: 'Anna', status: 'loading', year: 2026 })
+    expect(sendSocketNotificationMock).toHaveBeenCalledExactlyOnceWith('SKI_HISTORY_REQUEST', {
+      identifier: 'module_1',
+      config: instance.config,
+      startYear: 2026,
+    })
+
+    instance.socketNotificationReceived('SKI_HISTORY_RESPONSE', {
+      identifier: 'module_1',
+      history: { 2026: skiRides, 2025: previousSeason },
+    })
+    expect(instance.state?.skiGuestView?.status).toBe('loaded')
+  })
+
+  it('shows the error state, and ignores replies for other instances', () => {
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    instance.socketNotificationReceived('SKI_HISTORY_ERROR', { identifier: 'module_2', message: 'nope' })
+    expect(instance.state?.skiGuestView?.status).toBe('loading')
+    instance.socketNotificationReceived('SKI_HISTORY_ERROR', { identifier: 'module_1', message: 'nope' })
+    expect(instance.state?.skiGuestView?.status).toBe('error')
+  })
+
+  it('closes by itself after the timeout', () => {
+    const instance = loaded()
+    instance.openGuestView('guest-1')
+    vi.advanceTimersByTime(60_000)
+    expect(instance.state?.skiGuestView).toBeUndefined()
+  })
+
+  it('does not open with guestView off or for an unknown guest', () => {
+    for (const [instance, guestId] of [
+      [loaded({ guestView: false }), 'guest-1'],
+      [loaded(), 'nobody'],
+    ] as const) {
+      instance.openGuestView(guestId)
+      expect(instance.state?.skiGuestView).toBeUndefined()
+    }
+    expect(sendSocketNotificationMock).not.toHaveBeenCalled()
+  })
+})

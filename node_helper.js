@@ -45,6 +45,9 @@ var SocketNotification;
     SocketNotification["SKI_RIDES_REQUEST"] = "SKI_RIDES_REQUEST";
     SocketNotification["SKI_RIDES_RESPONSE"] = "SKI_RIDES_RESPONSE";
     SocketNotification["SKI_RIDES_ERROR"] = "SKI_RIDES_ERROR";
+    SocketNotification["SKI_HISTORY_REQUEST"] = "SKI_HISTORY_REQUEST";
+    SocketNotification["SKI_HISTORY_RESPONSE"] = "SKI_HISTORY_RESPONSE";
+    SocketNotification["SKI_HISTORY_ERROR"] = "SKI_HISTORY_ERROR";
 })(SocketNotification || (SocketNotification = {}));
 
 const displays = ['full', 'stats', 'facts', 'ski-rides'];
@@ -267,6 +270,9 @@ function isSeasonStat(value) {
         isOptional(value.previous, isNumber) &&
         isOptional(value.diff, isNumber));
 }
+function isBestDay(value) {
+    return isRecord$1(value) && isNumber(value.dropHeight);
+}
 function isSeasonEntry(value) {
     return (isRecord$1(value) &&
         isString(value.guestId) &&
@@ -274,7 +280,9 @@ function isSeasonEntry(value) {
         isString(value.lastName) &&
         isSeasonStat(value.dropHeight) &&
         isSeasonStat(value.position) &&
-        isSeasonStat(value.skiDays));
+        isSeasonStat(value.skiDays) &&
+        isOptional(value.avgDropHeightPerSkiDay, isNumber) &&
+        isOptional(value.maxDropHeightInDay, isBestDay));
 }
 function isDay(value) {
     return isRecord$1(value) && isIsoDate(value.date) && isArrayOf(value.entries, isDayEntry);
@@ -319,6 +327,10 @@ function isSkiRidesRequest(payload) {
         (!('seasonStartYear' in payload) ||
             payload.seasonStartYear === undefined ||
             Number.isInteger(payload.seasonStartYear)));
+}
+/** Type guard for {@link SkiHistoryRequest}: a valid {@link LiveStatsRequest} plus the `startYear`. */
+function isSkiHistoryRequest(payload) {
+    return isLiveStatsRequest(payload) && 'startYear' in payload && Number.isInteger(payload.startYear);
 }
 
 /**
@@ -381,6 +393,17 @@ async function fetchLiveStats({ apiBaseUrl, requestTimeout, apiToken }, fetchFn 
     return body;
 }
 
+/** First month of the winter season (November). */
+/** The window of one whole winter season, 1 November up to 1 June (exclusive): well within the 366 days the backend allows. */
+function seasonWindow(startYear) {
+    return { from: `${startYear}-11-01`, to: `${startYear + 1}-06-01` };
+}
+/** The year a winter season starts in, from its name (`2026/2027` is 2026). `null` for a name that is not a season. */
+function seasonStartYear(name) {
+    const match = /^(\d{4})\/\d{4}$/.exec(name);
+    return match ? Number(match[1]) : null;
+}
+
 /**
  * Fetches `GET /api/stats/ski-rides` for the window `from` (inclusive) to `to` (exclusive), both `yyyy-MM-dd`, and
  * validates the response.
@@ -395,6 +418,29 @@ async function fetchSkiRideStats(from, to, { apiBaseUrl, requestTimeout, apiToke
         throw new Error(`Response from ${url} does not match the expected ski ride stats contract`);
     }
     return body;
+}
+
+/** Upper bound on the seasons fetched, so a backend that always reports a previous season cannot loop forever. */
+const maximumSeasons = 15;
+/**
+ * Fetches every stored winter season, newest first, starting with the season of `startYear`. The backend allows at most
+ * 366 days per request, so each season is its own `GET /api/stats/ski-rides`. It goes on to the season before as long
+ * as the backend compares the fetched season with it.
+ *
+ * @returns The stats by the year the season starts in.
+ * @throws Error when one of the requests fails, so a history with holes is never shown.
+ */
+async function fetchSkiRideHistory(startYear, options, fetchFn = fetch) {
+    const history = {};
+    for (let year = startYear; year > startYear - maximumSeasons; year--) {
+        const { from, to } = seasonWindow(year);
+        const stats = await fetchSkiRideStats(from, to, options, fetchFn);
+        history[year] = stats;
+        const season = stats.seasons.find((s) => s.seasonId % 2 === 1 && seasonStartYear(s.name) === year);
+        if (!season?.entries.some((entry) => entry.skiDays.previous != null))
+            break;
+    }
+    return history;
 }
 
 /**
@@ -530,6 +576,13 @@ var Backend = NodeHelper.create({
             }
             void this.loadSkiRides(request.identifier, request.from, request.to, request.config, request.seasonStartYear);
         }
+        else if (notification === SocketNotification.SKI_HISTORY_REQUEST) {
+            if (!isSkiHistoryRequest(request)) {
+                Log__namespace.error(`${this.name} received an invalid ski history request`);
+                return;
+            }
+            void this.loadSkiHistory(request.identifier, request.startYear, request.config);
+        }
         else {
             Log__namespace.error(`${this.name} received unknown socket notification: '${notification}'`);
         }
@@ -580,6 +633,26 @@ var Backend = NodeHelper.create({
         catch (error) {
             this.sendSkiRidesError(identifier, error instanceof Error ? error.message : String(error));
         }
+    },
+    async loadSkiHistory(identifier, startYear, rawConfig) {
+        const config = resolveConfig(rawConfig);
+        if (!hasApiBaseUrl(config)) {
+            this.sendSkiHistoryError(identifier, 'apiBaseUrl is missing or not a valid http(s) url');
+            return;
+        }
+        try {
+            const history = await fetchSkiRideHistory(startYear, config);
+            const payload = { identifier, history };
+            this.sendSocketNotification(SocketNotification.SKI_HISTORY_RESPONSE, payload);
+        }
+        catch (error) {
+            this.sendSkiHistoryError(identifier, error instanceof Error ? error.message : String(error));
+        }
+    },
+    sendSkiHistoryError(identifier, message) {
+        Log__namespace.error(`${this.name} could not load ski history: ${message}`);
+        const payload = { identifier, message };
+        this.sendSocketNotification(SocketNotification.SKI_HISTORY_ERROR, payload);
     },
     sendSkiRidesError(identifier, message) {
         Log__namespace.error(`${this.name} could not load ski rides: ${message}`);

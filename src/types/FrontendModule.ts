@@ -6,6 +6,8 @@ import { GuestViewState } from '../frontend/guestView'
 import { GuestProfileStats } from './GuestProfileStats'
 import { SkiRideStats } from './SkiRideStats'
 import { Age } from '../frontend/age'
+import { SkiGuestViewState } from '../frontend/skiGuestView'
+import { GuestOverlayHandlers } from '../frontend/guestOverlay'
 
 /** What the frontend remembers between renders. */
 export type FrontendState = {
@@ -19,6 +21,8 @@ export type FrontendState = {
   cabinFactIndex: number
   /** The open guest view, `undefined` while it is closed. */
   guestView?: GuestViewState
+  /** The open ski view of a guest in a `ski-rides` instance, `undefined` while it is closed. */
+  skiGuestView?: SkiGuestViewState
   /** Latest valid ski stats of an instance with `display: 'ski-rides'`. Kept when later requests fail. */
   skiRideStats?: SkiRideStats
   /** Avatars of the guests in `skiRideStats` as `data:` urls, `null` when a guest has none. */
@@ -382,4 +386,41 @@ export interface FrontendModule {
    * Shows the next fun fact in the guest view without re-rendering the rest of the view.
    */
   rotateGuestViewFact(): void
+
+  /**
+   * @custom
+   * Listens for Escape on the document to close the open full-screen view.
+   */
+  listenForEscape(): void
+
+  /**
+   * @custom
+   * Opens the full-screen ski view for a guest of the ski rides card and requests every stored season once.
+   */
+  openSkiGuestView(guestId: string): void
+
+  /**
+   * @custom
+   * Asks the node helper for every stored season, from the one starting in `startYear` and back.
+   */
+  requestSkiHistory(startYear: number): void
+
+  /**
+   * @custom
+   * Applies the seasons to the open ski view and re-renders it. Without `history` the view shows the error state.
+   * Replies for other instances or closed views are ignored.
+   */
+  finishSkiHistory(identifier: string, history?: Record<number, SkiRideStats>): void
+
+  /**
+   * @custom
+   * Renders `templates/ski-guest-view.njk` for the current state into the full-screen view.
+   */
+  renderSkiGuestView(): void
+
+  /**
+   * @custom
+   * Renders a full-screen view template into `document.body`, replacing the open one.
+   */
+  renderOverlay(template: string, model: object, handlers: Pick<GuestOverlayHandlers, 'onRetry' | 'onSeasonStep'>): void
 }

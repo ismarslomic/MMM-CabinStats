@@ -33,6 +33,10 @@ function isSeasonStat(value: unknown): boolean {
   )
 }
 
+function isBestDay(value: unknown): value is { dropHeight: number } {
+  return isRecord(value) && isNumber(value.dropHeight)
+}
+
 function isSeasonEntry(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -41,7 +45,9 @@ function isSeasonEntry(value: unknown): boolean {
     isString(value.lastName) &&
     isSeasonStat(value.dropHeight) &&
     isSeasonStat(value.position) &&
-    isSeasonStat(value.skiDays)
+    isSeasonStat(value.skiDays) &&
+    isOptional(value.avgDropHeightPerSkiDay, isNumber) &&
+    isOptional(value.maxDropHeightInDay, isBestDay)
   )
 }
 

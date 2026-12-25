@@ -144,7 +144,21 @@ highest id.
 The season runs from 1 November to 31 May. The module asks for the window from 1 November up to and including today,
 and shows nothing, and fetches nothing, from 1 June to 31 October. It also shows nothing until someone has skied in the
 season. The avatars are fetched from `/api/guests/{guestId}/avatar` with the `apiToken`, so the token must be allowed to
-read them. The avatars are not tappable here.
+read them.
+
+**Ski view of a skier.** With `guestView` on (the default), tapping an avatar in either list opens a full-screen view for
+that skier, closed like the guest view (✕, Escape or `guestViewTimeout`). It opens on the season the card shows, and ‹
+and › step between the seasons:
+
+- position and drop of the season, with the number of ski days;
+- a chart of the ski days with the drop and position of each day: the last 7 are shown, swipe (or drag) sideways for
+  the earlier ones;
+- drop per month compared with the previous season;
+- position, drop and ski days of every stored season;
+- ski days, average drop per ski day and the best day of the season.
+
+The view uses `GET /api/stats/ski-rides` too, one request per season, fetched when it opens. It goes back one season at
+a time for as long as the backend compares a season with the one before it.
 
 ### Guest view
 

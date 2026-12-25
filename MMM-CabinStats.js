@@ -130,6 +130,9 @@
         SocketNotification["SKI_RIDES_REQUEST"] = "SKI_RIDES_REQUEST";
         SocketNotification["SKI_RIDES_RESPONSE"] = "SKI_RIDES_RESPONSE";
         SocketNotification["SKI_RIDES_ERROR"] = "SKI_RIDES_ERROR";
+        SocketNotification["SKI_HISTORY_REQUEST"] = "SKI_HISTORY_REQUEST";
+        SocketNotification["SKI_HISTORY_RESPONSE"] = "SKI_HISTORY_RESPONSE";
+        SocketNotification["SKI_HISTORY_ERROR"] = "SKI_HISTORY_ERROR";
     })(SocketNotification || (SocketNotification = {}));
 
     const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -270,6 +273,9 @@
             isOptional(value.previous, isNumber) &&
             isOptional(value.diff, isNumber));
     }
+    function isBestDay(value) {
+        return isRecord$1(value) && isNumber(value.dropHeight);
+    }
     function isSeasonEntry(value) {
         return (isRecord$1(value) &&
             isString(value.guestId) &&
@@ -277,7 +283,9 @@
             isString(value.lastName) &&
             isSeasonStat(value.dropHeight) &&
             isSeasonStat(value.position) &&
-            isSeasonStat(value.skiDays));
+            isSeasonStat(value.skiDays) &&
+            isOptional(value.avgDropHeightPerSkiDay, isNumber) &&
+            isOptional(value.maxDropHeightInDay, isBestDay));
     }
     function isDay(value) {
         return isRecord$1(value) && isIsoDate(value.date) && isArrayOf(value.entries, isDayEntry);
@@ -340,6 +348,15 @@
     }
     /** Type guard for {@link SkiRidesError}. */
     const isSkiRidesError = isLiveStatsError;
+    /** Type guard for {@link SkiHistoryResponse}. */
+    function isSkiHistoryResponse(payload) {
+        return (isRecord(payload) &&
+            typeof payload.identifier === 'string' &&
+            isRecord(payload.history) &&
+            Object.values(payload.history).every(isSkiRideStats));
+    }
+    /** Type guard for {@link SkiHistoryError}. */
+    const isSkiHistoryError = isLiveStatsError;
 
     function kindOf(kind) {
         return kind === 'stat' || kind === 'guest' ? kind : 'text';
@@ -644,7 +661,8 @@
             // Not shown in the summer season, also when old stats are still in memory.
             const skiRides = isSkiSeason(today) ? buildSkiRidesView(skiRideStats, skiRideAvatars, seasonBrowse) : null;
             const updated = skiRides && fetchedAt !== undefined ? ageSince(fetchedAt, today.getTime()) : null;
-            return { ...emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed), skiRides, updated };
+            const empty = emptyViewModel(skiRides ? 'ski-rides' : 'empty', display, animationSpeed);
+            return { ...empty, guestView: config.guestView, skiRides, updated };
         }
         if (liveStats === undefined)
             return emptyViewModel('empty', display, animationSpeed);
@@ -972,8 +990,38 @@
                 handlers.onClose();
             if (action?.getAttribute('data-cabin-action') === 'retry')
                 handlers.onRetry();
+            if (action?.getAttribute('data-cabin-action') === 'previous-season')
+                handlers.onSeasonStep?.(-1);
+            if (action?.getAttribute('data-cabin-action') === 'next-season')
+                handlers.onSeasonStep?.(1);
         });
+        overlay.querySelectorAll('[data-cabin-scroll]').forEach(dragToScroll);
         return overlay;
+    }
+    /** Scrolls sideways when dragged with a mouse, which some touch screens report a finger as. Touch scrolls natively. */
+    function dragToScroll(element) {
+        let from;
+        element.addEventListener('pointerdown', (event) => {
+            if (event.pointerType !== 'mouse')
+                return;
+            from = event.clientX + element.scrollLeft;
+            element.setPointerCapture(event.pointerId);
+        });
+        element.addEventListener('pointermove', (event) => {
+            if (from !== undefined)
+                element.scrollLeft = from - event.clientX;
+        });
+        for (const type of ['pointerup', 'pointercancel']) {
+            element.addEventListener(type, () => {
+                from = undefined;
+            });
+        }
+    }
+    /** Scrolls every sideways scrolling part to its end, where the latest is. Only works once it is in the document. */
+    function scrollToLatest(overlay) {
+        overlay.querySelectorAll('[data-cabin-scroll]').forEach((element) => {
+            element.scrollLeft = element.scrollWidth;
+        });
     }
     /** Shows another fun fact in an open guest view with a fade, without rebuilding anything else. */
     function updateGuestOverlayFact(overlay, fact) {
@@ -993,6 +1041,156 @@
             return span;
         }));
         element.classList.add('cabin-fade-in');
+    }
+
+    /** The view box of the chart. */
+    const chartSize = { width: 900, height: 270, axis: 232, top: 92, side: 50 };
+    /** How many ski days are visible in the chart at once. */
+    const chartDays = 7;
+    /** The months of the winter season in order. November is only shown when it has something to show. */
+    const seasonMonths = [11, 12, 1, 2, 3, 4, 5];
+    function entryOf(history, year, guestId) {
+        return history[year]?.seasons
+            .find((season) => season.seasonId % 2 === 1 && seasonStartYear(season.name) === year)
+            ?.entries.find((entry) => entry.guestId === guestId);
+    }
+    /** The ski days of the guest in the season, oldest first. */
+    function skiDaysOf(history, year, guestId) {
+        return [...(history[year]?.days ?? [])]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .flatMap(({ date, entries }) => entries
+            .filter((entry) => entry.guestId === guestId && entry.dropHeight > 0)
+            .map(({ dropHeight, position }) => ({ date, dropHeight, position })));
+    }
+    function buildChart(days) {
+        if (days.length === 0)
+            return null;
+        const { height, axis, top, side } = chartSize;
+        const scrollable = days.length > chartDays;
+        // Every day gets the same room when swiping. Fewer days are spread evenly, so a single day is in the middle.
+        const slot = chartSize.width / chartDays;
+        const width = scrollable ? Math.round(days.length * slot) : chartSize.width;
+        const first = scrollable ? slot / 2 : days.length === 1 ? width / 2 : side;
+        const step = scrollable ? slot : (width - 2 * side) / Math.max(days.length - 1, 1);
+        // The highest day of the whole season, so the scale stays the same while swiping.
+        const highest = Math.max(...days.map((day) => day.dropHeight));
+        const points = days.map((day, index) => {
+            const [, month, date] = day.date.split('-').map(Number);
+            return {
+                x: Math.round(first + index * step),
+                // The axis is zero, so the heights of the points can be compared.
+                y: Math.round(axis - 12 - (day.dropHeight / highest) * (axis - 12 - top)),
+                date: `${date}.${month}`,
+                dropHeight: formatDropHeight(day.dropHeight),
+                position: day.position,
+                isLatest: index === days.length - 1,
+            };
+        });
+        return {
+            width,
+            height,
+            axis,
+            points,
+            line: points.map(({ x, y }) => `${x},${y}`).join(' '),
+            scrollable,
+            widthPercent: (width / chartSize.width) * 100,
+        };
+    }
+    /** True when the month of the season starting in `year` has not started yet. */
+    function isFutureMonth(year, month, today) {
+        const calendarYear = month >= 11 ? year : year + 1;
+        return new Date(calendarYear, month - 1, 1) > today;
+    }
+    const shortLabel = (year) => `${String(year % 100).padStart(2, '0')}/${String((year + 1) % 100).padStart(2, '0')}`;
+    function buildMonths(history, year, guestId, today) {
+        const totals = [year, year - 1]
+            .filter((candidate) => history[candidate])
+            .map((candidate) => {
+            const byMonth = new Map();
+            for (const { date, dropHeight } of skiDaysOf(history, candidate, guestId)) {
+                const month = Number(date.slice(5, 7));
+                byMonth.set(month, (byMonth.get(month) ?? 0) + dropHeight);
+            }
+            return { year: candidate, byMonth };
+        });
+        const best = Math.max(0, ...totals.flatMap(({ byMonth }) => [...byMonth.values()]));
+        const showNovember = totals.some(({ byMonth }) => byMonth.has(11)) || (today.getMonth() === 10 && !!history[year]);
+        const numbers = seasonMonths.filter((month) => month !== 11 || showNovember);
+        return {
+            numbers,
+            rows: totals.map((total) => ({
+                label: shortLabel(total.year),
+                isShown: total.year === year,
+                cells: numbers.map((month) => {
+                    if (isFutureMonth(total.year, month, today))
+                        return { dropHeight: null, level: 0 };
+                    const dropHeight = total.byMonth.get(month) ?? 0;
+                    const level = dropHeight === 0 ? 0 : Math.ceil((dropHeight / best) * 4);
+                    return { dropHeight: formatDropHeight(dropHeight), level };
+                }),
+            })),
+        };
+    }
+    function buildSeasonRows(history, shownYear, guestId) {
+        const skied = Object.keys(history)
+            .map(Number)
+            .sort((a, b) => b - a)
+            .flatMap((year) => {
+            const entry = entryOf(history, year, guestId);
+            return entry ? [{ year, entry }] : [];
+        });
+        const best = Math.max(1, ...skied.map(({ entry }) => entry.dropHeight.current));
+        return skied.map(({ year, entry }) => ({
+            label: shortLabel(year),
+            position: entry.position.current,
+            dropHeight: formatDropHeight(entry.dropHeight.current),
+            share: Math.round((entry.dropHeight.current / best) * 100),
+            skiDays: entry.skiDays.current,
+            isShown: year === shownYear,
+        }));
+    }
+    function buildSummary(history, year, guestId) {
+        const entry = entryOf(history, year, guestId);
+        if (!entry)
+            return { position: null, dropHeight: '0', skiDays: 0, averagePerDay: null, bestDay: null };
+        const total = entry.dropHeight.current;
+        const skiDays = entry.skiDays.current;
+        // The backend computes both, but they are optional in the contract.
+        const average = entry.avgDropHeightPerSkiDay ?? (skiDays > 0 ? total / skiDays : null);
+        const best = entry.maxDropHeightInDay?.dropHeight ??
+            skiDaysOf(history, year, guestId).reduce((max, day) => Math.max(max ?? 0, day.dropHeight), null);
+        return {
+            position: entry.position.current,
+            dropHeight: formatDropHeight(total),
+            skiDays,
+            averagePerDay: average === null ? null : formatDropHeight(average),
+            bestDay: best === null ? null : formatDropHeight(best),
+        };
+    }
+    /** The season `step` away from the one shown, `undefined` when it is not stored. */
+    function adjacentSeason(state, step) {
+        return state.history?.[state.year + step] ? state.year + step : undefined;
+    }
+    /** Builds what the ski view renders from the state of the view and the current date. */
+    function buildSkiGuestOverlayModel(state, today) {
+        const { guestId, firstName, lastName, avatarUrl, status, year, history } = state;
+        return {
+            fullName: `${firstName} ${lastName}`.trim(),
+            initials: initials(firstName, lastName),
+            avatarUrl,
+            status,
+            profile: status === 'loaded' && history
+                ? {
+                    seasonName: `${year}/${year + 1}`,
+                    canGoPrevious: adjacentSeason(state, -1) !== undefined,
+                    canGoNext: adjacentSeason(state, 1) !== undefined,
+                    summary: buildSummary(history, year, guestId),
+                    chart: buildChart(skiDaysOf(history, year, guestId)),
+                    months: buildMonths(history, year, guestId, today),
+                    seasons: buildSeasonRows(history, year, guestId),
+                }
+                : undefined,
+        };
     }
 
     /**
@@ -1181,6 +1379,23 @@
                     }
                 }
             }
+            else if (notificationIdentifier === SocketNotification.SKI_HISTORY_RESPONSE) {
+                if (!isSkiHistoryResponse(payload)) {
+                    Log__namespace.error(`${this.name} received an invalid ski history response`);
+                    return;
+                }
+                this.finishSkiHistory(payload.identifier, payload.history);
+            }
+            else if (notificationIdentifier === SocketNotification.SKI_HISTORY_ERROR) {
+                if (!isSkiHistoryError(payload)) {
+                    Log__namespace.error(`${this.name} received an invalid ski history error`);
+                    return;
+                }
+                if (payload.identifier === this.identifier) {
+                    Log__namespace.error(`${this.name} could not load ski history: ${payload.message}`);
+                }
+                this.finishSkiHistory(payload.identifier);
+            }
             else {
                 Log__namespace.error(`${this.name} received unknown socket notification: '${notificationIdentifier}'`);
             }
@@ -1334,18 +1549,117 @@
         },
         openGuestView(guestId) {
             const config = resolveConfig(this.config);
+            if (config.display === 'ski-rides') {
+                this.openSkiGuestView(guestId);
+                return;
+            }
             const guest = findGuest(this.state?.liveStats, guestId);
             if (!this.state || !config.guestView || !hasApiBaseUrl(config) || !guest)
                 return;
             this.state.guestView = { guest, status: 'loading', factIndex: 0 };
+            this.listenForEscape();
+            this.renderGuestView();
+            this.startGuestViewTimeout();
+            this.requestGuestProfile(guestId);
+        },
+        listenForEscape() {
             this.documentKeyHandler ??= (event) => {
                 if (event.key === 'Escape')
                     this.closeGuestView();
             };
             document.addEventListener('keydown', this.documentKeyHandler);
-            this.renderGuestView();
+        },
+        openSkiGuestView(guestId) {
+            const config = resolveConfig(this.config);
+            const state = this.state;
+            if (!state?.skiRideStats || !config.guestView || !hasApiBaseUrl(config))
+                return;
+            const navigation = seasonNavigation(state.skiRideStats, {
+                seasons: state.skiSeasons ?? {},
+                viewedYear: state.viewedSeasonYear,
+            });
+            // The latest day and the season list hold different guests, so look in both.
+            const guest = [
+                ...state.skiRideStats.days.flatMap((day) => day.entries),
+                ...[state.skiRideStats, ...Object.values(state.skiSeasons ?? {})].flatMap((stats) => stats.seasons.flatMap((season) => season.entries)),
+            ].find((entry) => entry.guestId === guestId);
+            if (!navigation || !guest)
+                return;
+            state.skiGuestView = {
+                guestId,
+                firstName: guest.firstName,
+                lastName: guest.lastName,
+                avatarUrl: state.skiRideAvatars?.[guestId] ?? null,
+                status: 'loading',
+                // The view opens on the season the card shows.
+                year: navigation.shownYear,
+            };
+            this.listenForEscape();
+            this.renderSkiGuestView();
             this.startGuestViewTimeout();
-            this.requestGuestProfile(guestId);
+            this.requestSkiHistory(navigation.currentYear);
+        },
+        requestSkiHistory(startYear) {
+            const request = { identifier: this.identifier, config: this.config, startYear };
+            this.sendSocketNotification(SocketNotification.SKI_HISTORY_REQUEST, request);
+        },
+        finishSkiHistory(identifier, history) {
+            // A reply for a view that was closed in the meantime is stale.
+            const view = this.state?.skiGuestView;
+            if (identifier !== this.identifier || view?.status !== 'loading')
+                return;
+            view.status = history ? 'loaded' : 'error';
+            view.history = history;
+            this.renderSkiGuestView();
+        },
+        renderSkiGuestView() {
+            const view = this.state?.skiGuestView;
+            if (!view)
+                return;
+            this.renderOverlay('templates/ski-guest-view.njk', buildSkiGuestOverlayModel(view, new Date()), {
+                onRetry: () => {
+                    const navigation = seasonNavigation(this.state?.skiRideStats);
+                    if (!navigation)
+                        return;
+                    view.status = 'loading';
+                    this.renderSkiGuestView();
+                    this.requestSkiHistory(navigation.currentYear);
+                },
+                onSeasonStep: (step) => {
+                    const year = adjacentSeason(view, step);
+                    if (year === undefined)
+                        return;
+                    view.year = year;
+                    this.renderSkiGuestView();
+                },
+            });
+        },
+        /** Renders a full-screen view into `document.body`, replacing the open one. */
+        renderOverlay(template, model, handlers) {
+            const renderId = ++this.guestViewRenderCount;
+            this.nunjucksEnvironment().render(template, model, (error, html) => {
+                // The view may have been closed, or rendered again, while the template was loading.
+                if (renderId !== this.guestViewRenderCount)
+                    return;
+                if (error || html === null) {
+                    Log__namespace.error(`${this.name} could not render ${template}: ${error?.message ?? 'no output'}`);
+                    return;
+                }
+                const overlay = createGuestOverlay(html, {
+                    ...handlers,
+                    onClose: () => this.closeGuestView(),
+                    onActivity: () => this.startGuestViewTimeout(),
+                });
+                if (this.guestOverlay) {
+                    this.guestOverlay.replaceWith(overlay);
+                }
+                else {
+                    document.body.append(overlay);
+                }
+                this.guestOverlay = overlay;
+                scrollToLatest(overlay);
+                overlay.querySelector('.cabin-overlay-close')?.focus();
+            });
         },
         closeGuestView() {
             clearTimeout(this.guestViewTimer);
@@ -1358,43 +1672,25 @@
             this.guestViewRenderCount++;
             this.guestOverlay?.remove();
             this.guestOverlay = undefined;
-            if (this.state)
+            if (this.state) {
                 this.state.guestView = undefined;
+                this.state.skiGuestView = undefined;
+            }
         },
         renderGuestView() {
             const guestView = this.state?.guestView;
             if (!guestView)
                 return;
-            const renderId = ++this.guestViewRenderCount;
             const model = buildGuestOverlayModel(guestView, resolveConfig(this.config).apiBaseUrl, yearMonthOf(new Date()));
-            this.nunjucksEnvironment().render('templates/guest-view.njk', model, (error, html) => {
-                // The view may have been closed, or rendered again, while the template was loading.
-                if (renderId !== this.guestViewRenderCount || this.state?.guestView !== guestView)
-                    return;
-                if (error || html === null) {
-                    Log__namespace.error(`${this.name} could not render the guest view: ${error?.message ?? 'no output'}`);
-                    return;
-                }
-                const overlay = createGuestOverlay(html, {
-                    onClose: () => this.closeGuestView(),
-                    onRetry: () => {
-                        this.stopGuestViewFactRotation();
-                        guestView.status = 'loading';
-                        guestView.profile = undefined;
-                        guestView.factIndex = 0;
-                        this.renderGuestView();
-                        this.requestGuestProfile(guestView.guest.guestId);
-                    },
-                    onActivity: () => this.startGuestViewTimeout(),
-                });
-                if (this.guestOverlay) {
-                    this.guestOverlay.replaceWith(overlay);
-                }
-                else {
-                    document.body.append(overlay);
-                }
-                this.guestOverlay = overlay;
-                overlay.querySelector('.cabin-overlay-close')?.focus();
+            this.renderOverlay('templates/guest-view.njk', model, {
+                onRetry: () => {
+                    this.stopGuestViewFactRotation();
+                    guestView.status = 'loading';
+                    guestView.profile = undefined;
+                    guestView.factIndex = 0;
+                    this.renderGuestView();
+                    this.requestGuestProfile(guestView.guest.guestId);
+                },
             });
         },
         startGuestViewTimeout() {

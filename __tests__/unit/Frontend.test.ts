@@ -7,7 +7,11 @@ import occupiedMixed from '../fixtures/occupied-mixed.json'
 import notOccupiedNext from '../fixtures/not-occupied-next.json'
 import guestProfile from '../fixtures/guest-profile-regular.json'
 
-vi.mock('../../src/frontend/guestOverlay', () => ({ createGuestOverlay: vi.fn(), updateGuestOverlayFact: vi.fn() }))
+vi.mock('../../src/frontend/guestOverlay', () => ({
+  createGuestOverlay: vi.fn(),
+  scrollToLatest: vi.fn(),
+  updateGuestOverlayFact: vi.fn(),
+}))
 
 type RenderCallback = (error: Error | null, html: string | null) => void
 /** The nunjucks environment of the module: renders at once, so the guest view appears synchronously in the tests. */

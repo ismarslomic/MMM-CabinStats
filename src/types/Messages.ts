@@ -168,3 +168,38 @@ export function isSkiRidesResponse(payload: unknown): payload is SkiRidesRespons
 
 /** Type guard for {@link SkiRidesError}. */
 export const isSkiRidesError = isLiveStatsError
+
+/** Socket payload sent from the frontend to the node helper to request every stored ski season. */
+export type SkiHistoryRequest = LiveStatsRequest & {
+  /** The year the newest season to fetch starts in. */
+  startYear: number
+}
+
+/** Socket payload sent from the node helper to the frontend with every stored ski season. */
+export type SkiHistoryResponse = {
+  /** Identifier of the module instance that made the request. */
+  identifier: string
+  /** The validated responses of `GET /api/stats/ski-rides`, by the year the season starts in. */
+  history: Record<number, SkiRideStats>
+}
+
+/** Socket payload sent from the node helper to the frontend when the seasons could not be fetched. */
+export type SkiHistoryError = LiveStatsError
+
+/** Type guard for {@link SkiHistoryRequest}: a valid {@link LiveStatsRequest} plus the `startYear`. */
+export function isSkiHistoryRequest(payload: unknown): payload is SkiHistoryRequest {
+  return isLiveStatsRequest(payload) && 'startYear' in payload && Number.isInteger(payload.startYear)
+}
+
+/** Type guard for {@link SkiHistoryResponse}. */
+export function isSkiHistoryResponse(payload: unknown): payload is SkiHistoryResponse {
+  return (
+    isRecord(payload) &&
+    typeof payload.identifier === 'string' &&
+    isRecord(payload.history) &&
+    Object.values(payload.history).every(isSkiRideStats)
+  )
+}
+
+/** Type guard for {@link SkiHistoryError}. */
+export const isSkiHistoryError = isLiveStatsError

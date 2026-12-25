@@ -83,5 +83,21 @@
   "AGE_HOUR_OTHER": "for {count} timer siden",
   "AGE_DAY_ONE": "for 1 dag siden",
   "AGE_DAY_OTHER": "for {count} dager siden",
-  "SKI_DAY_HEADING": "Siste skidag {day}"
+  "SKI_DAY_HEADING": "Siste skidag {day}",
+  "SKI_VIEW_LABEL": "Skistatistikk for {name}",
+  "SKI_VIEW_TOTAL_LABEL": "høydemeter på",
+  "SKI_VIEW_CHART_LABEL": "Høydemeter per skidag",
+  "SKI_VIEW_CHART_CAPTION": "Sveip for flere skidager",
+  "SKI_VIEW_NO_DAYS": "Ingen skidager denne sesongen",
+  "SKI_VIEW_HISTORY": "Sesonghistorikk",
+  "SKI_VIEW_HISTORY_SUBTITLE": "Høydemeter per måned mot forrige sesong",
+  "SKI_VIEW_HISTORY_SINGLE": "Høydemeter per måned",
+  "SKI_VIEW_ALL_SEASONS": "Statistikk alle sesonger",
+  "SKI_VIEW_COLUMN_SEASON": "Sesong",
+  "SKI_VIEW_COLUMN_POSITION": "Plass",
+  "SKI_VIEW_COLUMN_DROP": "Høydemeter",
+  "SKI_VIEW_COLUMN_DAYS": "Skidager",
+  "SKI_VIEW_TILE_DAYS": "Skidager",
+  "SKI_VIEW_TILE_AVERAGE": "Snitt per dag",
+  "SKI_VIEW_TILE_BEST": "Beste dag"
 }
