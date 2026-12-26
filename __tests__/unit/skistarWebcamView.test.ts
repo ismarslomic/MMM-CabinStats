@@ -133,6 +133,27 @@ describe('SkistarWebcamController in the DOM', () => {
     expect(root.querySelector('[data-cabin-skistar-webcam-status]').hidden).toBe(true)
   })
 
+  test('changes the card only when the next picture is decoded, and not under an open view', async () => {
+    subject.receive([{ id: 2, imageId: '20', fetchedAt: Date.now() }])
+    await flush()
+    const name = root.querySelector('[data-cabin-skistar-webcam-name]')
+    let decoded = () => {}
+    Object.assign(slide(2), { decode: () => new Promise<void>((resolve) => (decoded = resolve)) })
+
+    subject.rotate()
+    expect(name.textContent).toBe('En')
+    decoded()
+    await flush()
+    expect(name.textContent).toBe('To')
+
+    Object.assign(slide(1), { decode: () => new Promise<void>((resolve) => (decoded = resolve)) })
+    subject.rotate()
+    subject.open()
+    decoded()
+    await flush()
+    expect(name.textContent).toBe('To')
+  })
+
   test('fills the view, with a placeholder for a camera without an image, and keeps it up to date', async () => {
     subject.open()
     await flush()
