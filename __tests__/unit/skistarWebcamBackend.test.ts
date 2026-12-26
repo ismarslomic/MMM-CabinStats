@@ -112,4 +112,11 @@ describe('Backend skistarWebcams', () => {
       ],
     })
   })
+
+  test('ignores a malformed request', async () => {
+    helper.socketNotificationReceived(SocketNotification.SKISTAR_WEBCAMS_REQUEST, { identifier: 'module_1' })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
 })
