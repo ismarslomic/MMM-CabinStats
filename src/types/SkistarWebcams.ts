@@ -22,8 +22,12 @@ export type SkistarWebcamImage = {
   fetchedAt: number | null
 }
 
-/** Width of the dashboard preview and of the fullscreen images, in pixels. */
-export type SkistarWebcamImageWidth = 330 | 1024
+/** SkiStar serves every image in two widths, in pixels: this one for the dashboard card. */
+export const previewImageWidth = 330
+/** The large image, for the fullscreen view. */
+export const fullImageWidth = 1024
+
+export type SkistarWebcamImageWidth = typeof previewImageWidth | typeof fullImageWidth
 
 export function skistarWebcamImageUrl(baseUrl: string, imageId: string, width: SkistarWebcamImageWidth): string {
   return `${baseUrl}/LpvImageService/WebcamImage/${imageId}/${width}`

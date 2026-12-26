@@ -1,4 +1,6 @@
 import {
+  fullImageWidth,
+  previewImageWidth,
   SkistarWebcam,
   skistarWebcamImageUrl,
   SkistarWebcamImage,
@@ -58,7 +60,10 @@ export async function preloadImage(url: string): Promise<void> {
 export class SkistarWebcamController {
   private readonly latest = new Map<number, { imageId: string; fetchedAt: number }>()
   /** Image id of each webcam that is downloaded, by width. */
-  private readonly loaded = { 330: new Map<number, string>(), 1024: new Map<number, string>() }
+  private readonly loaded = {
+    [previewImageWidth]: new Map<number, string>(),
+    [fullImageWidth]: new Map<number, string>(),
+  }
   private readonly pending = new Set<string>()
   /** When the preview shown for each webcam was last confirmed to be the latest image. */
   private readonly confirmed = new Map<number, number>()
@@ -99,9 +104,9 @@ export class SkistarWebcamController {
     for (const { id, imageId, fetchedAt } of images) {
       if (imageId === null || fetchedAt === null) continue
       this.latest.set(id, { imageId, fetchedAt })
-      if (this.loaded[330].get(id) === imageId) this.confirmed.set(id, fetchedAt)
-      this.preload(id, 330)
-      if (this.isViewOpen) this.preload(id, 1024)
+      if (this.loaded[previewImageWidth].get(id) === imageId) this.confirmed.set(id, fetchedAt)
+      this.preload(id, previewImageWidth)
+      if (this.isViewOpen) this.preload(id, fullImageWidth)
     }
     this.sync()
   }
@@ -109,10 +114,13 @@ export class SkistarWebcamController {
   card(): SkistarWebcamCard {
     const active = this.options.skistarWebcams[this.activeIndex]
     return {
-      cameras: this.options.skistarWebcams.map((webcam) => ({ ...webcam, src: this.source(webcam.id, 330) })),
+      cameras: this.options.skistarWebcams.map((webcam) => ({
+        ...webcam,
+        src: this.source(webcam.id, previewImageWidth),
+      })),
       activeId: active.id,
       activeName: active.name,
-      hasImage: this.loaded[330].has(active.id),
+      hasImage: this.loaded[previewImageWidth].has(active.id),
     }
   }
 
@@ -121,7 +129,7 @@ export class SkistarWebcamController {
     const { length } = this.options.skistarWebcams
     for (let step = 1; step < length; step++) {
       const index = (this.activeIndex + step) % length
-      if (this.loaded[330].has(this.options.skistarWebcams[index].id)) {
+      if (this.loaded[previewImageWidth].has(this.options.skistarWebcams[index].id)) {
         this.activeIndex = index
         this.hasRotated = true
         this.sync()
@@ -142,7 +150,7 @@ export class SkistarWebcamController {
     const [featured] = skistarWebcams.splice(this.activeIndex, 1)
     const cameras = [featured, ...skistarWebcams].map((webcam) => {
       // The preview stands in until the large image is there.
-      this.preload(webcam.id, 1024)
+      this.preload(webcam.id, fullImageWidth)
       return { ...webcam, src: this.viewSource(webcam.id) }
     })
 
@@ -228,10 +236,11 @@ export class SkistarWebcamController {
    * only used when it is still the latest, or the same as the preview. Otherwise the preview is newer.
    */
   private viewSource(id: number): string | null {
-    const large = this.loaded[1024].get(id)
+    const large = this.loaded[fullImageWidth].get(id)
     const isCurrent =
-      large !== undefined && (large === this.latest.get(id)?.imageId || large === this.loaded[330].get(id))
-    return isCurrent ? this.source(id, 1024) : this.source(id, 330)
+      large !== undefined &&
+      (large === this.latest.get(id)?.imageId || large === this.loaded[previewImageWidth].get(id))
+    return isCurrent ? this.source(id, fullImageWidth) : this.source(id, previewImageWidth)
   }
 
   /**
@@ -246,7 +255,7 @@ export class SkistarWebcamController {
   /** Asks again soon while a webcam has no image, e.g. when the network is not up yet after a boot. */
   private scheduleRetry(): void {
     this.retryTimer = setTimeout(() => {
-      const isMissing = this.options.skistarWebcams.some((webcam) => !this.loaded[330].has(webcam.id))
+      const isMissing = this.options.skistarWebcams.some((webcam) => !this.loaded[previewImageWidth].has(webcam.id))
       if (!isMissing || this.retries >= maximumRetries) return
       this.retries++
       this.options.request()
@@ -265,7 +274,7 @@ export class SkistarWebcamController {
       .then(() => {
         this.loaded[width].set(id, imageId)
         const latest = this.latest.get(id)
-        if (width === 330 && latest?.imageId === imageId) this.confirmed.set(id, latest.fetchedAt)
+        if (width === previewImageWidth && latest?.imageId === imageId) this.confirmed.set(id, latest.fetchedAt)
         this.sync()
       })
       // The previous image stays; the next refresh tries again.
@@ -276,8 +285,8 @@ export class SkistarWebcamController {
   /** Brings the card and the open view up to date, touching only what changed. */
   private sync(): void {
     const { skistarWebcams } = this.options
-    if (!this.hasRotated || !this.loaded[330].has(skistarWebcams[this.activeIndex].id)) {
-      const first = skistarWebcams.findIndex((webcam) => this.loaded[330].has(webcam.id))
+    if (!this.hasRotated || !this.loaded[previewImageWidth].has(skistarWebcams[this.activeIndex].id)) {
+      const first = skistarWebcams.findIndex((webcam) => this.loaded[previewImageWidth].has(webcam.id))
       if (first >= 0) this.activeIndex = first
     }
 

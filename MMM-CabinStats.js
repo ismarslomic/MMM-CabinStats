@@ -68,6 +68,10 @@
         { id: 21, name: 'SkiStar Lodge' },
         { id: 16, name: 'Tindenheisen (I)' },
     ];
+    /** SkiStar serves every image in two widths, in pixels: this one for the dashboard card. */
+    const previewImageWidth = 330;
+    /** The large image, for the fullscreen view. */
+    const fullImageWidth = 1024;
     function skistarWebcamImageUrl(baseUrl, imageId, width) {
         return `${baseUrl}/LpvImageService/WebcamImage/${imageId}/${width}`;
     }
@@ -1275,7 +1279,10 @@
         options;
         latest = new Map();
         /** Image id of each webcam that is downloaded, by width. */
-        loaded = { 330: new Map(), 1024: new Map() };
+        loaded = {
+            [previewImageWidth]: new Map(),
+            [fullImageWidth]: new Map(),
+        };
         pending = new Set();
         /** When the preview shown for each webcam was last confirmed to be the latest image. */
         confirmed = new Map();
@@ -1315,21 +1322,24 @@
                 if (imageId === null || fetchedAt === null)
                     continue;
                 this.latest.set(id, { imageId, fetchedAt });
-                if (this.loaded[330].get(id) === imageId)
+                if (this.loaded[previewImageWidth].get(id) === imageId)
                     this.confirmed.set(id, fetchedAt);
-                this.preload(id, 330);
+                this.preload(id, previewImageWidth);
                 if (this.isViewOpen)
-                    this.preload(id, 1024);
+                    this.preload(id, fullImageWidth);
             }
             this.sync();
         }
         card() {
             const active = this.options.skistarWebcams[this.activeIndex];
             return {
-                cameras: this.options.skistarWebcams.map((webcam) => ({ ...webcam, src: this.source(webcam.id, 330) })),
+                cameras: this.options.skistarWebcams.map((webcam) => ({
+                    ...webcam,
+                    src: this.source(webcam.id, previewImageWidth),
+                })),
                 activeId: active.id,
                 activeName: active.name,
-                hasImage: this.loaded[330].has(active.id),
+                hasImage: this.loaded[previewImageWidth].has(active.id),
             };
         }
         /** Shows the next webcam that has an image. */
@@ -1337,7 +1347,7 @@
             const { length } = this.options.skistarWebcams;
             for (let step = 1; step < length; step++) {
                 const index = (this.activeIndex + step) % length;
-                if (this.loaded[330].has(this.options.skistarWebcams[index].id)) {
+                if (this.loaded[previewImageWidth].has(this.options.skistarWebcams[index].id)) {
                     this.activeIndex = index;
                     this.hasRotated = true;
                     this.sync();
@@ -1357,7 +1367,7 @@
             const [featured] = skistarWebcams.splice(this.activeIndex, 1);
             const cameras = [featured, ...skistarWebcams].map((webcam) => {
                 // The preview stands in until the large image is there.
-                this.preload(webcam.id, 1024);
+                this.preload(webcam.id, fullImageWidth);
                 return { ...webcam, src: this.viewSource(webcam.id) };
             });
             this.keyHandler = (event) => {
@@ -1444,9 +1454,10 @@
          * only used when it is still the latest, or the same as the preview. Otherwise the preview is newer.
          */
         viewSource(id) {
-            const large = this.loaded[1024].get(id);
-            const isCurrent = large !== undefined && (large === this.latest.get(id)?.imageId || large === this.loaded[330].get(id));
-            return isCurrent ? this.source(id, 1024) : this.source(id, 330);
+            const large = this.loaded[fullImageWidth].get(id);
+            const isCurrent = large !== undefined &&
+                (large === this.latest.get(id)?.imageId || large === this.loaded[previewImageWidth].get(id));
+            return isCurrent ? this.source(id, fullImageWidth) : this.source(id, previewImageWidth);
         }
         /**
          * The clock time of the oldest image on screen, so a webcam that has stopped updating is not passed off as fresh.
@@ -1459,7 +1470,7 @@
         /** Asks again soon while a webcam has no image, e.g. when the network is not up yet after a boot. */
         scheduleRetry() {
             this.retryTimer = setTimeout(() => {
-                const isMissing = this.options.skistarWebcams.some((webcam) => !this.loaded[330].has(webcam.id));
+                const isMissing = this.options.skistarWebcams.some((webcam) => !this.loaded[previewImageWidth].has(webcam.id));
                 if (!isMissing || this.retries >= maximumRetries)
                     return;
                 this.retries++;
@@ -1479,7 +1490,7 @@
                 .then(() => {
                 this.loaded[width].set(id, imageId);
                 const latest = this.latest.get(id);
-                if (width === 330 && latest?.imageId === imageId)
+                if (width === previewImageWidth && latest?.imageId === imageId)
                     this.confirmed.set(id, latest.fetchedAt);
                 this.sync();
             })
@@ -1490,8 +1501,8 @@
         /** Brings the card and the open view up to date, touching only what changed. */
         sync() {
             const { skistarWebcams } = this.options;
-            if (!this.hasRotated || !this.loaded[330].has(skistarWebcams[this.activeIndex].id)) {
-                const first = skistarWebcams.findIndex((webcam) => this.loaded[330].has(webcam.id));
+            if (!this.hasRotated || !this.loaded[previewImageWidth].has(skistarWebcams[this.activeIndex].id)) {
+                const first = skistarWebcams.findIndex((webcam) => this.loaded[previewImageWidth].has(webcam.id));
                 if (first >= 0)
                     this.activeIndex = first;
             }
