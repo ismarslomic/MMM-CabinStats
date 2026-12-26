@@ -487,8 +487,9 @@ function attribute(tag, name) {
  * so no HTML parser is a dependency. `undefined` when the page no longer looks like that.
  */
 function parseSkistarWebcamImageId(html) {
-    const tags = html.replace(/<!--[\s\S]*?-->/g, '').match(/<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi) ?? [];
-    const image = tags.find((tag) => attribute(tag, 'class')?.split(/\s+/).includes(imageClass));
+    // Comments are matched as well, so an image that is commented out is skipped with its comment.
+    const tags = html.match(/<!--[\s\S]*?-->|<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi) ?? [];
+    const image = tags.find((tag) => !tag.startsWith('<!--') && attribute(tag, 'class')?.split(/\s+/).includes(imageClass));
     const src = image === undefined ? undefined : attribute(image, 'src');
     return src === undefined ? undefined : /\/LpvImageService\/WebcamImage\/(\d+)\/\d+(?:\?|$)/.exec(src)?.[1];
 }
