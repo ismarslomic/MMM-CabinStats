@@ -1147,6 +1147,9 @@ div.MMM-CabinStats {
 
 .cabin-skistar-webcam-slide {
   opacity: 0;
+
+  /* Keeps the hidden pictures drawn and ready on their own layers, so the crossfade has nothing to prepare. */
+  will-change: opacity;
   transition: opacity 1.2s ease;
 }
 
@@ -1198,11 +1201,9 @@ div.MMM-CabinStats {
   outline-offset: 2px;
 }
 
-/* The dashboard stays visible behind the view, dark and blurred. */
+/* Black like the other full-screen views: blurring the whole screen is too heavy for a Raspberry Pi. */
 .cabin-skistar-webcam-view {
   padding: calc(3 * var(--cabin-u));
-  background: rgb(14 26 44 / 72%);
-  backdrop-filter: blur(40px) saturate(140%) brightness(0.8);
   text-align: left;
 }
 

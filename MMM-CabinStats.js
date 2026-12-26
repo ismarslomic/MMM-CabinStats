@@ -1342,17 +1342,31 @@
                 hasImage: this.loaded[previewImageWidth].has(active.id),
             };
         }
-        /** Shows the next webcam that has an image. */
+        /**
+         * Shows the next webcam that has an image. Its picture is decoded first: a slow device would otherwise change the
+         * name at once and draw the picture when the crossfade is already over.
+         */
         rotate() {
             const { length } = this.options.skistarWebcams;
             for (let step = 1; step < length; step++) {
                 const index = (this.activeIndex + step) % length;
-                if (this.loaded[previewImageWidth].has(this.options.skistarWebcams[index].id)) {
+                const { id } = this.options.skistarWebcams[index];
+                if (!this.loaded[previewImageWidth].has(id))
+                    continue;
+                const show = () => {
+                    // The view may have been opened while decoding: its featured webcam must stay the one of the card.
+                    if (this.isViewOpen)
+                        return;
                     this.activeIndex = index;
                     this.hasRotated = true;
                     this.sync();
-                    return;
-                }
+                };
+                const slide = this.options.root()?.querySelector(`[data-cabin-skistar-webcam-slide="${id}"]`);
+                if (slide?.decode)
+                    void slide.decode().then(show, show);
+                else
+                    show();
+                return;
             }
         }
         /** Opens the fullscreen view with the webcam of the card featured, and pauses the rotation. */
