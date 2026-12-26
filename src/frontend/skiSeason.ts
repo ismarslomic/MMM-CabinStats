@@ -1,3 +1,5 @@
+import { toIsoDate } from './date'
+
 /** The window to ask `GET /api/stats/ski-rides` for: `from` is inclusive, `to` exclusive, both `yyyy-MM-dd`. */
 export type SkiWindow = { from: string; to: string }
 
@@ -5,13 +7,6 @@ export type SkiWindow = { from: string; to: string }
 const seasonStartMonth = 11
 /** Last month of the winter season (May). */
 const seasonEndMonth = 5
-
-/** The date in the local time zone of the mirror as `yyyy-MM-dd`. */
-function isoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 /** True from 1 November to 31 May. The ski stats are not shown or fetched in the summer season. */
 export function isSkiSeason(today: Date): boolean {
@@ -27,7 +22,7 @@ export function skiSeasonWindow(today: Date): SkiWindow | null {
   if (!isSkiSeason(today)) return null
   const startYear = today.getMonth() + 1 >= seasonStartMonth ? today.getFullYear() : today.getFullYear() - 1
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-  return { from: `${startYear}-${String(seasonStartMonth).padStart(2, '0')}-01`, to: isoDate(tomorrow) }
+  return { from: `${startYear}-${String(seasonStartMonth).padStart(2, '0')}-01`, to: toIsoDate(tomorrow) }
 }
 
 /** The window of one whole winter season, 1 November up to 1 June (exclusive): well within the 366 days the backend allows. */

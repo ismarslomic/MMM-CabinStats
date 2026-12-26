@@ -104,7 +104,7 @@
   "SKISTAR_WEBCAM_SHOW_ALL": "Vis alle {count}",
   "SKISTAR_WEBCAM_OPEN": "Vis alle SkiStar-webkameraer",
   "SKISTAR_WEBCAM_ENLARGE": "Forstørr {name}",
-  "SKISTAR_WEBCAM_FETCHED": "Hemsedal · Hentet kl.",
+  "SKISTAR_WEBCAM_FETCHED": "Hemsedal · Hentet",
   "SKISTAR_WEBCAM_LOADING": "Henter bilde …",
   "SKISTAR_WEBCAM_UNAVAILABLE": "Ikke tilgjengelig"
 }

@@ -4,6 +4,7 @@ import {
   SkistarWebcamImage,
   SkistarWebcamImageWidth,
 } from '../types/SkistarWebcams'
+import { formatClockTime } from './date'
 import { createGuestOverlay } from './guestOverlay'
 
 /** A webcam as the templates need it. `src` is `null` until an image of the webcam has been loaded. */
@@ -47,15 +48,6 @@ export async function preloadImage(url: string): Promise<void> {
   const image = new Image()
   image.src = url
   await image.decode()
-}
-
-/** `12:28` in the time of the browser, with the date in front (`25.12. 12:28`) when that is not today. */
-export function formatClock(timestamp: number, now: number = Date.now()): string {
-  const date = new Date(timestamp)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  const isToday = date.toDateString() === new Date(now).toDateString()
-  return isToday ? time : `${pad(date.getDate())}.${pad(date.getMonth() + 1)}. ${time}`
 }
 
 /**
@@ -248,7 +240,7 @@ export class SkistarWebcamController {
    */
   private fetchedAt(): string | null {
     const times = [...this.confirmed.values()]
-    return times.length ? formatClock(Math.min(...times)) : null
+    return times.length ? formatClockTime(Math.min(...times), new Date()) : null
   }
 
   /** Asks again soon while a webcam has no image, e.g. when the network is not up yet after a boot. */

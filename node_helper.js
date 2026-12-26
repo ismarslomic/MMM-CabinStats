@@ -423,7 +423,6 @@ async function fetchLiveStats({ apiBaseUrl, requestTimeout, apiToken }, fetchFn 
     return body;
 }
 
-/** First month of the winter season (November). */
 /** The window of one whole winter season, 1 November up to 1 June (exclusive): well within the 366 days the backend allows. */
 function seasonWindow(startYear) {
     return { from: `${startYear}-11-01`, to: `${startYear + 1}-06-01` };

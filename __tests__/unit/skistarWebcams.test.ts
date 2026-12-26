@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import nunjucks from 'nunjucks'
-import { formatClock, SkistarWebcamController } from '../../src/frontend/skistarWebcams'
+import { SkistarWebcamController } from '../../src/frontend/skistarWebcams'
+import { formatClockTime } from '../../src/frontend/date'
 import { resolveConfig } from '../../src/types/Config'
 import { hemsedalSkistarWebcams } from '../../src/types/SkistarWebcams'
 import translations from '../../translations/nb.json'
@@ -101,7 +102,7 @@ describe('SkistarWebcamController', () => {
     const [model] = options.renderTemplate.mock.calls[0]
     expect(model.cameras.map((camera: { id: number }) => camera.id)).toEqual([2, 1, 3])
     expect(model.cameras[0].src).toBe(url('20'))
-    expect(model.fetchedAt).toBe(formatClock(1_000))
+    expect(model.fetchedAt).toBe(formatClockTime(1_000, new Date()))
     expect(options.loadImage).toHaveBeenCalledWith(url('20', 1024))
     vi.advanceTimersByTime(45_000)
     expect(subject.card().activeId).toBe(2)
@@ -154,7 +155,7 @@ describe('SkistarWebcamController fixes', () => {
     expect(subject.card().activeId).toBe(1)
   })
 
-  test('tells the time of the oldest image shown, with the date when it is not today', async () => {
+  test('tells the time of the oldest image shown, with the day when it is not today', async () => {
     const at = (value: string) => new Date(value).getTime()
     const { subject, options } = controller()
     subject.receive([
@@ -163,7 +164,7 @@ describe('SkistarWebcamController fixes', () => {
     ])
     await flush()
     subject.open()
-    expect(viewModel(options).fetchedAt).toBe('25.12. 09:10')
+    expect(viewModel(options).fetchedAt).toBe('i går kl. 09:10')
   })
 
   test('asks again soon while an image is missing, a limited number of times', async () => {
@@ -206,9 +207,9 @@ describe('templates/skistar-webcams.njk', () => {
         { id: 1, name: 'En', src: url('10', 1024) },
         { id: 2, name: 'To', src: null },
       ],
-      fetchedAt: '12:28',
+      fetchedAt: 'kl. 12:28',
     })
-    expect(html).toContain('Hemsedal · Hentet kl. <time>12:28</time>')
+    expect(html).toContain('Hemsedal · Hentet <time>kl. 12:28</time>')
     expect(html).toContain(`src="${url('10', 1024)}"`)
     expect(html.match(/data-cabin-skistar-webcam-enlarge=/g)).toHaveLength(2)
     expect(html).toContain('Ikke tilgjengelig')

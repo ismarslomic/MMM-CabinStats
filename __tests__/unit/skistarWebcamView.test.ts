@@ -139,7 +139,7 @@ describe('SkistarWebcamController in the DOM', () => {
     expect(tile(1).querySelector('img').getAttribute('src')).toBe(url('10', 1024))
     expect(tile(2).querySelector('[data-cabin-skistar-webcam-status]').hidden).toBe(false)
     const fetched = overlay.querySelector('[data-cabin-skistar-webcam-fetched]')
-    expect(fetched.querySelector('time').textContent).toBe('12:00')
+    expect(fetched.querySelector('time').textContent).toBe('kl. 12:00')
 
     subject.receive([{ id: 2, imageId: '20', fetchedAt: Date.now() }])
     await flush()
