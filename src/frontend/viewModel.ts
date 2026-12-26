@@ -7,6 +7,7 @@ import { buildSkiRidesView, SeasonBrowse, SkiRidesView } from './skiRides'
 import { isSkiSeason } from './skiSeason'
 import { SkiRideStats } from '../types/SkiRideStats'
 import { Age, ageSince } from './age'
+import { SkistarWebcamCard } from './skistarWebcams'
 
 /**
  * Which view the template renders:
@@ -15,8 +16,9 @@ import { Age, ageSince } from './age'
  * - `occupied`: the cabin is occupied, guests of the current reservation are shown.
  * - `compact`: the cabin is not occupied, next visit and totals are shown.
  * - `ski-rides`: the ski stats of the family, for `display: 'ski-rides'`.
+ * - `skistar-webcams`: the webcam card, for `display: 'skistar-webcams'`.
  */
-export type ViewName = 'config-error' | 'empty' | 'occupied' | 'compact' | 'ski-rides'
+export type ViewName = 'config-error' | 'empty' | 'occupied' | 'compact' | 'ski-rides' | 'skistar-webcams'
 
 /** A guest as the template needs it. */
 export type GuestView = {
@@ -70,6 +72,8 @@ export type ViewModel = {
   /** How long ago the ski stats were fetched, `null` without ski rides. Shown at the bottom of the section. */
   updated: Age | null
   totals: { visits: number; nights: number; uniqueGuests: number } | null
+  /** The webcam card, `null` unless `display` is `skistar-webcams`. */
+  skistarWebcams: SkistarWebcamCard | null
   /** Animation speed in milliseconds for `updateDom`. */
   animationSpeed: number
 }
@@ -91,6 +95,8 @@ export type ViewModelInput = {
   fetchedAt?: number
   /** The current time. Passed in so the model does not read the clock itself. */
   today?: Date
+  /** State of the webcam card of an instance with `display: 'skistar-webcams'`. */
+  skistarWebcamCard?: SkistarWebcamCard
 }
 
 const emptyViewModel = (view: ViewName, display: Display, animationSpeed: number): ViewModel => ({
@@ -105,6 +111,7 @@ const emptyViewModel = (view: ViewName, display: Display, animationSpeed: number
   skiRides: null,
   updated: null,
   totals: null,
+  skistarWebcams: null,
   animationSpeed,
 })
 
@@ -147,8 +154,13 @@ export function buildViewModel({
   seasonBrowse,
   fetchedAt,
   today = new Date(),
+  skistarWebcamCard,
 }: ViewModelInput): ViewModel {
   const { animationSpeed, display } = config
+  // The SkiStar webcams come from SkiStar, not from the backend.
+  if (display === 'skistar-webcams') {
+    return { ...emptyViewModel('skistar-webcams', display, animationSpeed), skistarWebcams: skistarWebcamCard ?? null }
+  }
   const apiBaseUrl = normaliseApiBaseUrl(config.apiBaseUrl)
   if (apiBaseUrl === undefined) return emptyViewModel('config-error', display, animationSpeed)
   if (display === 'ski-rides') {
@@ -191,6 +203,7 @@ export function buildViewModel({
       : null,
     skiRides: null,
     updated: null,
+    skistarWebcams: null,
     totals: {
       visits: liveStats.allTimeVisits,
       nights: liveStats.allTimeNights,

@@ -18,11 +18,13 @@ import {
   isLiveStatsRequest,
   isSkiHistoryRequest,
   isSkiRidesRequest,
+  SkistarWebcamsResponse,
 } from '../types/Messages'
 import { fetchGuestProfile } from './fetchGuestProfile'
 import { fetchLiveStats } from './fetchLiveStats'
 import { fetchSkiRideHistory } from './fetchSkiRideHistory'
 import { fetchSkiRideStats } from './fetchSkiRideStats'
+import { resolveSkistarWebcams } from './resolveSkistarWebcams'
 import { fetchGuestAvatars, resolveLiveStatsAvatars, resolveProfileAvatars } from './resolveAvatars'
 
 export default NodeHelper.create({
@@ -59,9 +61,23 @@ export default NodeHelper.create({
         return
       }
       void this.loadSkiHistory(request.identifier, request.startYear, request.config)
+    } else if (notification === SocketNotification.SKISTAR_WEBCAMS_REQUEST) {
+      if (!isLiveStatsRequest(request)) {
+        Log.error(`${this.name} received an invalid skistarWebcams request`)
+        return
+      }
+      void this.loadSkistarWebcams(request.identifier, request.config)
     } else {
       Log.error(`${this.name} received unknown socket notification: '${notification}'`)
     }
+  },
+
+  async loadSkistarWebcams(identifier: string, rawConfig: unknown): Promise<void> {
+    const skistarWebcams = await resolveSkistarWebcams(resolveConfig(rawConfig), (message) =>
+      Log.error(`${this.name} could not load SkiStar webcam: ${message}`)
+    )
+    const payload: SkistarWebcamsResponse = { identifier, skistarWebcams }
+    this.sendSocketNotification(SocketNotification.SKISTAR_WEBCAMS_RESPONSE, payload)
   },
 
   async loadLiveStats(identifier: string, rawConfig: unknown): Promise<void> {

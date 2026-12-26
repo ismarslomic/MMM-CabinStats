@@ -46,7 +46,7 @@ of `guest` is `--cabin-guest-highlight`). A fact without segments is shown as pl
 
 ## Using the module
 
-Add the following block to the modules array in `config/config.js`. Only `apiBaseUrl` is required:
+Add the following block to the modules array in `config/config.js`. Only `apiBaseUrl` is required (not for `display: 'skistar-webcams'`):
 
 ```js
 var config = {
@@ -64,22 +64,26 @@ var config = {
 
 ### Options
 
-| Option                  | Default  | Behavior                                                                                 |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `apiBaseUrl`            | none     | **Required.** Base url of the backend, `http` or `https`. A trailing slash is tolerated. |
-| `apiToken`              | none     | Optional. Sent to the backend as the `X-Api-Key` header on every request.                |
-| `updateInterval`        | `600000` | Milliseconds between requests (the data changes slowly).                                 |
-| `requestTimeout`        | `10000`  | Milliseconds before a backend request is aborted.                                        |
-| `guestFactInterval`     | `18000`  | Milliseconds between guest fun facts (15–20 s works well).                               |
-| `cabinFactInterval`     | `45000`  | Milliseconds between cabin fun facts (30–60 s works well).                               |
-| `display`               | `full`   | `full`, `stats` (no facts), `facts` (only facts) or `ski-rides` (ski stats). See below.  |
-| `guestView`             | `true`   | Tapping a guest avatar opens a full-screen view for that guest. See below.               |
-| `guestViewTimeout`      | `60000`  | Milliseconds without touch before the guest view closes by itself.                       |
-| `guestViewFactInterval` | `7000`   | Milliseconds between the fun facts in the guest view (6–8 s works well).                 |
-| `showNextVisit`         | `true`   | Show the upcoming reservation.                                                           |
-| `showCabinFacts`        | `true`   | Show the cabin fun facts.                                                                |
-| `pauseWhenHidden`       | `false`  | Stop polling and rotation in `suspend()` and fetch fresh data immediately in `resume()`. |
-| `animationSpeed`        | `1000`   | Milliseconds of the fade when the content changes.                                       |
+| Option                         | Default  | Behavior                                                                                                                |
+| ------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `apiBaseUrl`                   | none     | **Required** (except for `skistar-webcams`). Base url of the backend, `http` or `https`. A trailing slash is tolerated. |
+| `apiToken`                     | none     | Optional. Sent to the backend as the `X-Api-Key` header on every request.                                               |
+| `updateInterval`               | `600000` | Milliseconds between requests (the data changes slowly).                                                                |
+| `requestTimeout`               | `10000`  | Milliseconds before a backend request is aborted.                                                                       |
+| `guestFactInterval`            | `18000`  | Milliseconds between guest fun facts (15–20 s works well).                                                              |
+| `cabinFactInterval`            | `45000`  | Milliseconds between cabin fun facts (30–60 s works well).                                                              |
+| `display`                      | `full`   | `full`, `stats` (no facts), `facts` (only facts) or `ski-rides` (ski stats). See below.                                 |
+| `guestView`                    | `true`   | Tapping a guest avatar opens a full-screen view for that guest. See below.                                              |
+| `guestViewTimeout`             | `60000`  | Milliseconds without touch before the guest view closes by itself.                                                      |
+| `guestViewFactInterval`        | `7000`   | Milliseconds between the fun facts in the guest view (6–8 s works well).                                                |
+| `showNextVisit`                | `true`   | Show the upcoming reservation.                                                                                          |
+| `showCabinFacts`               | `true`   | Show the cabin fun facts.                                                                                               |
+| `pauseWhenHidden`              | `false`  | Stop polling and rotation in `suspend()` and fetch fresh data immediately in `resume()`.                                |
+| `animationSpeed`               | `1000`   | Milliseconds of the fade when the content changes.                                                                      |
+| `skistarWebcams`               | 5 cams   | `display: 'skistar-webcams'`: list of `{ id, name }`. Default: see [SkiStar webcams](#skistar-webcams).                 |
+| `skistarWebcamInterval`        | `15000`  | Milliseconds the webcam card shows one camera.                                                                          |
+| `skistarWebcamRefreshInterval` | `300000` | Milliseconds between lookups of the latest SkiStar webcam images.                                                       |
+| `skistarWebcamBaseUrl`         | SkiStar  | Where the SkiStar webcams are fetched from. Only changed by the tests.                                                  |
 
 To show the facts at another position than the rest, add the module twice, with the same `apiBaseUrl`:
 
@@ -159,6 +163,28 @@ and › step between the seasons:
 
 The view uses `GET /api/stats/ski-rides` too, one request per season, fetched when it opens. It goes back one season at
 a time for as long as the backend compares a season with the one before it.
+
+### SkiStar webcams
+
+`display: 'skistar-webcams'` shows the SkiStar Hemsedal webcams. It needs no `apiBaseUrl`. Add it after the ski rides instance
+to place it below the ski stats:
+
+```js
+{
+  module: 'MMM-CabinStats',
+  position: 'top_right',
+  config: { display: 'skistar-webcams' },
+},
+```
+
+The card shows one camera at a time and crossfades to the next every `skistarWebcamInterval`. A tap on the picture or on
+"Vis alle 5" opens a full-screen view with the shown camera on top and the others below; a tap on a picture enlarges it.
+The rotation pauses while the view is open, and like the guest view it closes by itself after `guestViewTimeout`.
+
+The default cameras are 129 (Toppstasjon Totten 2), 22 (Baseområdet), 140 (Lodge Express (F)), 21 (SkiStar Lodge) and
+16 (Tindenheisen (I)). Image ids are never configured: every `skistarWebcamRefreshInterval` the MagicMirror server reads the
+latest one from the page fragment SkiStar's own site uses. That is an undocumented endpoint; if it changes, the last
+images stay on screen. The time in the full-screen view is that of the oldest image shown. The MagicMirror log says `could not load SkiStar webcam`.
 
 ### Guest view
 

@@ -48,9 +48,56 @@ var SocketNotification;
     SocketNotification["SKI_HISTORY_REQUEST"] = "SKI_HISTORY_REQUEST";
     SocketNotification["SKI_HISTORY_RESPONSE"] = "SKI_HISTORY_RESPONSE";
     SocketNotification["SKI_HISTORY_ERROR"] = "SKI_HISTORY_ERROR";
+    SocketNotification["SKISTAR_WEBCAMS_REQUEST"] = "SKISTAR_WEBCAMS_REQUEST";
+    SocketNotification["SKISTAR_WEBCAMS_RESPONSE"] = "SKISTAR_WEBCAMS_RESPONSE";
 })(SocketNotification || (SocketNotification = {}));
 
-const displays = ['full', 'stats', 'facts', 'ski-rides'];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function isRecord$1(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function isNumber(value) {
+    return typeof value === 'number' && Number.isFinite(value);
+}
+function isString(value) {
+    return typeof value === 'string';
+}
+/** `YYYY-MM-DD` that is also a real calendar date (rejects `2026-02-31`). */
+function isIsoDate(value) {
+    if (!isString(value) || !ISO_DATE.test(value))
+        return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+/** The backend sends explicit `null` for absent values, but the spec leaves them out of `required`. */
+function isOptional(value, isValid) {
+    return value === undefined || value === null || isValid(value);
+}
+function isArrayOf(value, isValid) {
+    return Array.isArray(value) && value.every(isValid);
+}
+
+/** SkiStar Hemsedal webcams shown by default, in the order they rotate. */
+const hemsedalSkistarWebcams = [
+    { id: 129, name: 'Toppstasjon Totten 2' },
+    { id: 22, name: 'Baseområdet' },
+    { id: 140, name: 'Lodge Express (F)' },
+    { id: 21, name: 'SkiStar Lodge' },
+    { id: 16, name: 'Tindenheisen (I)' },
+];
+/** `true` for a non-empty list of webcams with unique, positive ids and a name. */
+function isSkistarWebcamList(value) {
+    if (!Array.isArray(value) || value.length === 0)
+        return false;
+    const valid = value.every((webcam) => isRecord$1(webcam) &&
+        Number.isInteger(webcam.id) &&
+        webcam.id > 0 &&
+        isString(webcam.name) &&
+        webcam.name.trim() !== '');
+    return valid && new Set(value.map((webcam) => webcam.id)).size === value.length;
+}
+
+const displays = ['full', 'stats', 'facts', 'ski-rides', 'skistar-webcams'];
 /** JavaScript timers use a signed 32-bit delay; larger values overflow. */
 const maximumTimerDelay = 2 ** 31 - 1;
 /** Defaults of every option except `apiBaseUrl`, which is required and has no default. `apiToken` is optional. */
@@ -67,6 +114,10 @@ const defaultConfig = {
     showCabinFacts: true,
     pauseWhenHidden: false,
     animationSpeed: 1_000,
+    skistarWebcams: hemsedalSkistarWebcams,
+    skistarWebcamInterval: 15_000,
+    skistarWebcamRefreshInterval: 300_000,
+    skistarWebcamBaseUrl: 'https://www.skistar.com',
 };
 /**
  * Normalises `apiBaseUrl`: trims whitespace and trailing slashes. Returns `undefined` when the value is missing,
@@ -125,36 +176,15 @@ function resolveConfig(raw) {
         showCabinFacts: boolean(config.showCabinFacts, defaultConfig.showCabinFacts),
         pauseWhenHidden: boolean(config.pauseWhenHidden, defaultConfig.pauseWhenHidden),
         animationSpeed: nonNegativeInteger(config.animationSpeed, defaultConfig.animationSpeed),
+        skistarWebcams: isSkistarWebcamList(config.skistarWebcams) ? config.skistarWebcams : defaultConfig.skistarWebcams,
+        skistarWebcamInterval: positiveTimerDelay(config.skistarWebcamInterval, defaultConfig.skistarWebcamInterval),
+        skistarWebcamRefreshInterval: positiveTimerDelay(config.skistarWebcamRefreshInterval, defaultConfig.skistarWebcamRefreshInterval),
+        skistarWebcamBaseUrl: normaliseApiBaseUrl(config.skistarWebcamBaseUrl) ?? defaultConfig.skistarWebcamBaseUrl,
     };
 }
 /** Type guard for a config that has a usable `apiBaseUrl`. */
 function hasApiBaseUrl(config) {
     return config.apiBaseUrl !== undefined;
-}
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-function isRecord$1(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-function isNumber(value) {
-    return typeof value === 'number' && Number.isFinite(value);
-}
-function isString(value) {
-    return typeof value === 'string';
-}
-/** `YYYY-MM-DD` that is also a real calendar date (rejects `2026-02-31`). */
-function isIsoDate(value) {
-    if (!isString(value) || !ISO_DATE.test(value))
-        return false;
-    const date = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-}
-/** The backend sends explicit `null` for absent values, but the spec leaves them out of `required`. */
-function isOptional(value, isValid) {
-    return value === undefined || value === null || isValid(value);
-}
-function isArrayOf(value, isValid) {
-    return Array.isArray(value) && value.every(isValid);
 }
 
 function isGuestPeriodStats(value) {
@@ -443,6 +473,74 @@ async function fetchSkiRideHistory(startYear, options, fetchFn = fetch) {
     return history;
 }
 
+/** Path of the SkiStar web page fragment with the latest and the historical images of a Hemsedal webcam. */
+const webcamPath = '/no/vare-skisteder/hemsedal/vinter-i-hemsedal/var-og-bakker/webcams-hemsedal/WebCam/';
+/** Class of the `<img>` that holds the latest image. */
+const imageClass = 'fn-lpv-webcam__image';
+/** An attribute value of a tag, `undefined` when the tag does not have the attribute. */
+function attribute(tag, name) {
+    const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
+    return match?.[1] ?? match?.[2];
+}
+/**
+ * The image id in the `src` of the first `img.fn-lpv-webcam__image`. A few tags and attributes are all that is needed,
+ * so no HTML parser is a dependency. `undefined` when the page no longer looks like that.
+ */
+function parseSkistarWebcamImageId(html) {
+    const tags = html.replace(/<!--[\s\S]*?-->/g, '').match(/<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi) ?? [];
+    const image = tags.find((tag) => attribute(tag, 'class')?.split(/\s+/).includes(imageClass));
+    const src = image === undefined ? undefined : attribute(image, 'src');
+    return src === undefined ? undefined : /\/LpvImageService\/WebcamImage\/(\d+)\/\d+(?:\?|$)/.exec(src)?.[1];
+}
+/**
+ * Looks up the id of the latest image of a webcam.
+ *
+ * @throws Error with a short description on network failure, timeout, non-2xx status or unexpected HTML.
+ */
+async function fetchSkistarWebcamImageId(webcamId, { skistarWebcamBaseUrl, requestTimeout }, fetchFn = fetch) {
+    const url = `${skistarWebcamBaseUrl}${webcamPath}?webcamId=${webcamId}&areaId=hemsedal`;
+    let html;
+    try {
+        const response = await fetchFn(url, {
+            headers: { Accept: 'text/html' },
+            signal: AbortSignal.timeout(requestTimeout),
+        });
+        if (!response.ok)
+            throw new Error(`status ${response.status}`);
+        html = await response.text();
+    }
+    catch (error) {
+        throw new Error(`Request to ${url} failed: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+        });
+    }
+    const imageId = parseSkistarWebcamImageId(html);
+    if (imageId === undefined)
+        throw new Error(`No webcam image found in the response from ${url}`);
+    return imageId;
+}
+
+/** The latest successful image of each webcam, so a failed request keeps the previous one. */
+const cache$1 = new Map();
+/**
+ * Looks up every configured webcam concurrently. A webcam that fails is reported to `onError` and answered with its
+ * last successful image, or without an image when it never had one. Never rejects because of one webcam.
+ */
+async function resolveSkistarWebcams(config, onError) {
+    return Promise.all(config.skistarWebcams.map(async ({ id }) => {
+        const key = `${config.skistarWebcamBaseUrl} ${id}`;
+        try {
+            const image = { id, imageId: await fetchSkistarWebcamImageId(id, config), fetchedAt: Date.now() };
+            cache$1.set(key, image);
+            return image;
+        }
+        catch (error) {
+            onError(error instanceof Error ? error.message : String(error));
+            return cache$1.get(key) ?? { id, imageId: null, fetchedAt: null };
+        }
+    }));
+}
+
 /**
  * Fetches a guest avatar and returns it as a `data:` url. The browser cannot send the `X-Api-Key` header from an
  * `<img>` tag, so the MagicMirror server fetches the image and hands the browser the bytes.
@@ -583,9 +681,21 @@ var Backend = NodeHelper.create({
             }
             void this.loadSkiHistory(request.identifier, request.startYear, request.config);
         }
+        else if (notification === SocketNotification.SKISTAR_WEBCAMS_REQUEST) {
+            if (!isLiveStatsRequest(request)) {
+                Log__namespace.error(`${this.name} received an invalid skistarWebcams request`);
+                return;
+            }
+            void this.loadSkistarWebcams(request.identifier, request.config);
+        }
         else {
             Log__namespace.error(`${this.name} received unknown socket notification: '${notification}'`);
         }
+    },
+    async loadSkistarWebcams(identifier, rawConfig) {
+        const skistarWebcams = await resolveSkistarWebcams(resolveConfig(rawConfig), (message) => Log__namespace.error(`${this.name} could not load SkiStar webcam: ${message}`));
+        const payload = { identifier, skistarWebcams };
+        this.sendSocketNotification(SocketNotification.SKISTAR_WEBCAMS_RESPONSE, payload);
     },
     async loadLiveStats(identifier, rawConfig) {
         const config = resolveConfig(rawConfig);
