@@ -1,0 +1,33 @@
+{#
+  The fullscreen webcam view, rendered by skistarWebcams.ts and inserted into document.body. The first camera is featured.
+  Images, the time and the placeholders are updated in place afterwards.
+#}
+<div class="cabin-overlay cabin-skistar-webcam-view cabin-fade-in" role="dialog" aria-modal="true" aria-label="{{ 'SKISTAR_WEBCAM_HEADING' | translate }}">
+  <div class="cabin-skistar-webcam-header">
+    <div>
+      <h2 class="cabin-skistar-webcam-title bright">{{ 'SKISTAR_WEBCAM_HEADING' | translate }}</h2>
+      {# The time has its own element, so it can change without rebuilding the line. #}
+      <p class="cabin-skistar-webcam-fetched" data-cabin-skistar-webcam-fetched{% if not fetchedAt %} hidden{% endif %}>{{ 'SKISTAR_WEBCAM_FETCHED' | translate }} <time>{{ fetchedAt }}</time></p>
+    </div>
+    <button type="button" class="cabin-overlay-close cabin-glass-button" data-cabin-action="close" aria-label="{{ 'CLOSE' | translate }}">✕</button>
+  </div>
+
+  <ul class="cabin-skistar-webcam-grid">
+    {% for camera in cameras %}
+    <li class="cabin-skistar-webcam-tile">
+      <button type="button" class="cabin-skistar-webcam-frame" data-cabin-skistar-webcam-enlarge="{{ camera.id }}" aria-label="{{ 'SKISTAR_WEBCAM_ENLARGE' | translate({ name: camera.name | escape }) }}">
+        <img class="cabin-skistar-webcam-image" alt=""{% if camera.src %} src="{{ camera.src }}"{% endif %}>
+        <span class="cabin-skistar-webcam-status" data-cabin-skistar-webcam-status{% if camera.src %} hidden{% endif %}>{{ 'SKISTAR_WEBCAM_UNAVAILABLE' | translate }}</span>
+        <span class="cabin-skistar-webcam-name">{{ camera.name }}</span>
+        <svg class="cabin-skistar-webcam-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg>
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <div class="cabin-skistar-webcam-single cabin-fade-in" data-cabin-skistar-webcam-single hidden>
+    <button type="button" class="cabin-skistar-webcam-single-close cabin-glass-button" aria-label="{{ 'CLOSE' | translate }}">✕</button>
+    <img class="cabin-skistar-webcam-single-image" alt="">
+    <p class="cabin-skistar-webcam-single-name bright" data-cabin-skistar-webcam-single-name></p>
+  </div>
+</div>

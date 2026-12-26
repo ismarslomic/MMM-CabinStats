@@ -492,3 +492,49 @@ test.describe('MMM-CabinStats ski rides', () => {
     await expect(skiRides(page)).toHaveCount(0)
   })
 })
+
+test.describe('MMM-CabinStats SkiStar webcams', () => {
+  const names = ['Toppstasjon Totten 2', 'Baseområdet', 'Lodge Express (F)', 'SkiStar Lodge', 'Tindenheisen (I)']
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('region', { name: 'SkiStar-webkameraer' })).toBeVisible()
+    // The instances of the test page overlap at this size: hide the others so the taps reach the card.
+    await page.locator('.module').evaluateAll((modules) => {
+      for (const module of modules) {
+        if (!module.querySelector('.cabin-skistar-webcams')) (module as HTMLElement).style.display = 'none'
+      }
+    })
+  })
+
+  test('rotates the card and opens the view with the shown webcam featured', async ({ page }) => {
+    const card = page.getByRole('region', { name: 'SkiStar-webkameraer' })
+    const name = card.locator('[data-cabin-skistar-webcam-name]')
+    await expect(name).toHaveText(names[0])
+    await expect(card.locator('.cabin-skistar-webcam-slide-active')).toHaveAttribute('src', /WebcamImage\/129\/330$/)
+    await expect(name).toHaveText(names[1])
+
+    await card.getByRole('button', { name: 'Vis alle 5' }).click()
+    const view = page.getByRole('dialog', { name: 'SkiStar-webkameraer' })
+    await expect(view.getByText(/Hemsedal · Hentet kl\. \d\d:\d\d/)).toBeVisible()
+    await expect(view.getByRole('listitem')).toHaveCount(5)
+    for (const image of await view.getByRole('listitem').locator('img').all()) {
+      await expect(image).toHaveAttribute('src', /\/1024$/)
+    }
+
+    // Paused: the card still shows the featured webcam after more than one interval.
+    const featured = await view.getByRole('listitem').first().innerText()
+    await page.waitForTimeout(2500)
+    await expect(name).toHaveText(featured.trim())
+
+    await view.getByRole('button', { name: 'Forstørr SkiStar Lodge' }).click()
+    const enlarged = view.getByRole('img', { name: 'SkiStar Lodge' })
+    await expect(enlarged).toBeVisible()
+    await view.getByRole('button', { name: 'Lukk' }).last().click()
+    await expect(enlarged).toBeHidden()
+
+    await view.getByRole('button', { name: 'Lukk' }).first().click()
+    await expect(view).toHaveCount(0)
+    await expect(name).not.toHaveText(featured.trim())
+  })
+})

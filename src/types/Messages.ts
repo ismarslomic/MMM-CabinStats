@@ -3,6 +3,7 @@ import { GuestProfileStats, isGuestProfileStats } from './GuestProfileStats'
 import { isLiveStats, LiveStats } from './LiveStats'
 import { isSkiRideStats, SkiRideStats } from './SkiRideStats'
 import { isIsoDate } from './guards'
+import { isSkistarWebcamImage, SkistarWebcamImage } from './SkistarWebcams'
 
 /** Socket payload sent from the frontend to the node helper to request fresh live stats. */
 export type LiveStatsRequest = {
@@ -203,3 +204,20 @@ export function isSkiHistoryResponse(payload: unknown): payload is SkiHistoryRes
 
 /** Type guard for {@link SkiHistoryError}. */
 export const isSkiHistoryError = isLiveStatsError
+
+/** Socket payload sent from the node helper to the frontend with the latest image of every configured SkiStar webcam. */
+export type SkistarWebcamsResponse = {
+  /** Identifier of the module instance that made the request, a {@link LiveStatsRequest}. */
+  identifier: string
+  skistarWebcams: SkistarWebcamImage[]
+}
+
+/** Type guard for {@link SkistarWebcamsResponse}. */
+export function isSkistarWebcamsResponse(payload: unknown): payload is SkistarWebcamsResponse {
+  return (
+    isRecord(payload) &&
+    typeof payload.identifier === 'string' &&
+    Array.isArray(payload.skistarWebcams) &&
+    payload.skistarWebcams.every(isSkistarWebcamImage)
+  )
+}

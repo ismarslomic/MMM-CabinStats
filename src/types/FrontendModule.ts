@@ -8,6 +8,7 @@ import { SkiRideStats } from './SkiRideStats'
 import { Age } from '../frontend/age'
 import { SkiGuestViewState } from '../frontend/skiGuestView'
 import { GuestOverlayHandlers } from '../frontend/guestOverlay'
+import { SkistarWebcamController } from '../frontend/skistarWebcams'
 
 /** What the frontend remembers between renders. */
 export type FrontendState = {
@@ -155,6 +156,18 @@ export interface FrontendModule {
    * module's own DOM, so re-rendering the module never touches it.
    */
   guestOverlay?: HTMLElement
+
+  /**
+   * @custom
+   * State and timers of a `skistar-webcams` instance, `undefined` for every other display.
+   */
+  skistarWebcams?: SkistarWebcamController
+
+  /**
+   * @custom
+   * Creates the webcam controller of a `skistar-webcams` instance and starts it.
+   */
+  startSkistarWebcams(): void
 
   /**
    * @custom

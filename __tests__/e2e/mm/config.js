@@ -41,6 +41,15 @@ const config = {
       position: 'bottom_center',
       config: { ...fast, apiBaseUrl: `${mockBackend}/ski-rides`, display: 'ski-rides' },
     },
+    {
+      module: 'MMM-CabinStats',
+      position: 'lower_third',
+      config: {
+        display: 'skistar-webcams',
+        skistarWebcamBaseUrl: `${mockBackend}/skistar-webcams`,
+        skistarWebcamInterval: 1000,
+      },
+    },
   ],
 }
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FrontendModule } from '../../src/types/FrontendModule'
 import { defaultConfig } from '../../src/types/Config'
+import { hemsedalSkistarWebcams } from '../../src/types/SkistarWebcams'
 import { toFactView } from '../../src/frontend/factView'
 import { MM2ModuleHelper } from './mocks/module'
 import occupiedMixed from '../fixtures/occupied-mixed.json'
@@ -57,6 +58,10 @@ describe('Frontend', () => {
       showCabinFacts: true,
       pauseWhenHidden: false,
       animationSpeed: 1_000,
+      skistarWebcams: hemsedalSkistarWebcams,
+      skistarWebcamInterval: 15_000,
+      skistarWebcamRefreshInterval: 300_000,
+      skistarWebcamBaseUrl: 'https://www.skistar.com',
     })
     expect(typeof implementation.start).toBe('function')
     expect(typeof implementation.getStyles).toBe('function')

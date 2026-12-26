@@ -1,7 +1,9 @@
-/** Which parts of the module an instance renders. */
-export type Display = 'full' | 'stats' | 'facts' | 'ski-rides'
+import { hemsedalSkistarWebcams, isSkistarWebcamList, SkistarWebcam } from './SkistarWebcams'
 
-export const displays: readonly Display[] = ['full', 'stats', 'facts', 'ski-rides']
+/** Which parts of the module an instance renders. */
+export type Display = 'full' | 'stats' | 'facts' | 'ski-rides' | 'skistar-webcams'
+
+export const displays: readonly Display[] = ['full', 'stats', 'facts', 'ski-rides', 'skistar-webcams']
 
 /** Module configuration, set per instance in the `config` section of `config.js`. */
 export type Config = {
@@ -23,6 +25,7 @@ export type Config = {
   /**
    * What this instance renders: `full` everything, `stats` everything except the guest and cabin facts, `facts` only
    * the guest and cabin facts, `ski-rides` only the ski stats of the family (winter season, from `GET /api/stats/ski-rides`).
+   * `skistar-webcams` shows the SkiStar Hemsedal webcams and needs no `apiBaseUrl`.
    * Use two instances to place the facts or the ski stats elsewhere, or below the cabin stats.
    */
   display: Display
@@ -40,6 +43,14 @@ export type Config = {
   pauseWhenHidden: boolean
   /** Fade duration in milliseconds passed to `updateDom` when the content changes. */
   animationSpeed: number
+  /** The webcams of a `skistar-webcams` instance, in the order they rotate. */
+  skistarWebcams: readonly SkistarWebcam[]
+  /** How long the SkiStar webcam card shows one webcam, in milliseconds. */
+  skistarWebcamInterval: number
+  /** How often the latest SkiStar webcam images are looked up, in milliseconds. */
+  skistarWebcamRefreshInterval: number
+  /** Where the SkiStar webcams are fetched from. Only changed by the tests. */
+  skistarWebcamBaseUrl: string
 }
 
 /** JavaScript timers use a signed 32-bit delay; larger values overflow. */
@@ -61,7 +72,14 @@ export const defaultConfig: Config = {
   showCabinFacts: true,
   pauseWhenHidden: false,
   animationSpeed: 1_000,
+  skistarWebcams: hemsedalSkistarWebcams,
+  skistarWebcamInterval: 15_000,
+  skistarWebcamRefreshInterval: 300_000,
+  skistarWebcamBaseUrl: 'https://www.skistar.com',
 }
+
+/** The parts of the config needed to look up SkiStar webcam images. */
+export type ResolvedSkistarWebcamConfig = Pick<Config, 'skistarWebcams' | 'skistarWebcamBaseUrl' | 'requestTimeout'>
 
 /** Config where `apiBaseUrl` is known to be a valid, normalised http(s) url without trailing slash. */
 export type ResolvedConfig = Config & { apiBaseUrl: string }
@@ -126,6 +144,13 @@ export function resolveConfig(raw: unknown): Config {
     showCabinFacts: boolean(config.showCabinFacts, defaultConfig.showCabinFacts),
     pauseWhenHidden: boolean(config.pauseWhenHidden, defaultConfig.pauseWhenHidden),
     animationSpeed: nonNegativeInteger(config.animationSpeed, defaultConfig.animationSpeed),
+    skistarWebcams: isSkistarWebcamList(config.skistarWebcams) ? config.skistarWebcams : defaultConfig.skistarWebcams,
+    skistarWebcamInterval: positiveTimerDelay(config.skistarWebcamInterval, defaultConfig.skistarWebcamInterval),
+    skistarWebcamRefreshInterval: positiveTimerDelay(
+      config.skistarWebcamRefreshInterval,
+      defaultConfig.skistarWebcamRefreshInterval
+    ),
+    skistarWebcamBaseUrl: normaliseApiBaseUrl(config.skistarWebcamBaseUrl) ?? defaultConfig.skistarWebcamBaseUrl,
   }
 }
 

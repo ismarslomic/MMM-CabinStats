@@ -193,6 +193,24 @@
   {% endif %}
 
 
+{# --- SkiStar webcams: every camera is stacked and skistarWebcams.ts switches between them in place --- #}
+{% elif view == 'skistar-webcams' and skistarWebcams %}
+<section class="cabin-stats cabin-skistar-webcams" aria-label="{{ 'SKISTAR_WEBCAM_HEADING' | translate }}">
+  <div class="cabin-skistar-webcam-heading-row">
+    <h3 class="cabin-ski-heading small">{{ 'SKISTAR_WEBCAM_HEADING' | translate }}</h3>
+    <button type="button" class="cabin-skistar-webcam-all small" data-cabin-skistar-webcam-open>{{ 'SKISTAR_WEBCAM_SHOW_ALL' | translate({ count: skistarWebcams.cameras.length }) }} ›</button>
+  </div>
+  <button type="button" class="cabin-skistar-webcam-frame cabin-skistar-webcam-preview" data-cabin-skistar-webcam-open aria-label="{{ 'SKISTAR_WEBCAM_OPEN' | translate }}">
+    {% for camera in skistarWebcams.cameras %}
+    <img class="cabin-skistar-webcam-image cabin-skistar-webcam-slide{% if camera.id == skistarWebcams.activeId %} cabin-skistar-webcam-slide-active{% endif %}" data-cabin-skistar-webcam-slide="{{ camera.id }}" alt=""{% if camera.src %} src="{{ camera.src }}"{% endif %}>
+    {% endfor %}
+    <span class="cabin-skistar-webcam-status" data-cabin-skistar-webcam-status{% if skistarWebcams.hasImage %} hidden{% endif %}>{{ 'SKISTAR_WEBCAM_LOADING' | translate }}</span>
+    <span class="cabin-skistar-webcam-name" data-cabin-skistar-webcam-name>{{ skistarWebcams.activeName }}</span>
+    <svg class="cabin-skistar-webcam-expand" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg>
+  </button>
+</section>
+
+
 {# --- Cabin is occupied --- #}
 {% elif view == 'occupied' %}
 <section class="cabin-stats" aria-label="{{ 'REGION_LABEL' | translate }}">

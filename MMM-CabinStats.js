@@ -35,7 +35,65 @@
 
     var Log__namespace = /*#__PURE__*/_interopNamespaceDefault(Log);
 
-    const displays = ['full', 'stats', 'facts', 'ski-rides'];
+    const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+    function isRecord$1(value) {
+        return typeof value === 'object' && value !== null && !Array.isArray(value);
+    }
+    function isNumber(value) {
+        return typeof value === 'number' && Number.isFinite(value);
+    }
+    function isString(value) {
+        return typeof value === 'string';
+    }
+    /** `YYYY-MM-DD` that is also a real calendar date (rejects `2026-02-31`). */
+    function isIsoDate(value) {
+        if (!isString(value) || !ISO_DATE.test(value))
+            return false;
+        const date = new Date(`${value}T00:00:00Z`);
+        return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+    }
+    /** The backend sends explicit `null` for absent values, but the spec leaves them out of `required`. */
+    function isOptional(value, isValid) {
+        return value === undefined || value === null || isValid(value);
+    }
+    function isArrayOf(value, isValid) {
+        return Array.isArray(value) && value.every(isValid);
+    }
+
+    /** SkiStar Hemsedal webcams shown by default, in the order they rotate. */
+    const hemsedalSkistarWebcams = [
+        { id: 129, name: 'Toppstasjon Totten 2' },
+        { id: 22, name: 'Baseområdet' },
+        { id: 140, name: 'Lodge Express (F)' },
+        { id: 21, name: 'SkiStar Lodge' },
+        { id: 16, name: 'Tindenheisen (I)' },
+    ];
+    /** SkiStar serves every image in two widths, in pixels: this one for the dashboard card. */
+    const previewImageWidth = 330;
+    /** The large image, for the fullscreen view. */
+    const fullImageWidth = 1024;
+    function skistarWebcamImageUrl(baseUrl, imageId, width) {
+        return `${baseUrl}/LpvImageService/WebcamImage/${imageId}/${width}`;
+    }
+    /** `true` for a non-empty list of webcams with unique, positive ids and a name. */
+    function isSkistarWebcamList(value) {
+        if (!Array.isArray(value) || value.length === 0)
+            return false;
+        const valid = value.every((webcam) => isRecord$1(webcam) &&
+            Number.isInteger(webcam.id) &&
+            webcam.id > 0 &&
+            isString(webcam.name) &&
+            webcam.name.trim() !== '');
+        return valid && new Set(value.map((webcam) => webcam.id)).size === value.length;
+    }
+    function isSkistarWebcamImage(value) {
+        return (isRecord$1(value) &&
+            isNumber(value.id) &&
+            (value.imageId === null || isString(value.imageId)) &&
+            (value.fetchedAt === null || isNumber(value.fetchedAt)));
+    }
+
+    const displays = ['full', 'stats', 'facts', 'ski-rides', 'skistar-webcams'];
     /** JavaScript timers use a signed 32-bit delay; larger values overflow. */
     const maximumTimerDelay = 2 ** 31 - 1;
     /** Defaults of every option except `apiBaseUrl`, which is required and has no default. `apiToken` is optional. */
@@ -54,6 +112,10 @@
         showCabinFacts: true,
         pauseWhenHidden: false,
         animationSpeed: 1_000,
+        skistarWebcams: hemsedalSkistarWebcams,
+        skistarWebcamInterval: 15_000,
+        skistarWebcamRefreshInterval: 300_000,
+        skistarWebcamBaseUrl: 'https://www.skistar.com',
     };
     /**
      * Normalises `apiBaseUrl`: trims whitespace and trailing slashes. Returns `undefined` when the value is missing,
@@ -112,6 +174,10 @@
             showCabinFacts: boolean(config.showCabinFacts, defaultConfig.showCabinFacts),
             pauseWhenHidden: boolean(config.pauseWhenHidden, defaultConfig.pauseWhenHidden),
             animationSpeed: nonNegativeInteger(config.animationSpeed, defaultConfig.animationSpeed),
+            skistarWebcams: isSkistarWebcamList(config.skistarWebcams) ? config.skistarWebcams : defaultConfig.skistarWebcams,
+            skistarWebcamInterval: positiveTimerDelay(config.skistarWebcamInterval, defaultConfig.skistarWebcamInterval),
+            skistarWebcamRefreshInterval: positiveTimerDelay(config.skistarWebcamRefreshInterval, defaultConfig.skistarWebcamRefreshInterval),
+            skistarWebcamBaseUrl: normaliseApiBaseUrl(config.skistarWebcamBaseUrl) ?? defaultConfig.skistarWebcamBaseUrl,
         };
     }
     /** Type guard for a config that has a usable `apiBaseUrl`. */
@@ -133,32 +199,9 @@
         SocketNotification["SKI_HISTORY_REQUEST"] = "SKI_HISTORY_REQUEST";
         SocketNotification["SKI_HISTORY_RESPONSE"] = "SKI_HISTORY_RESPONSE";
         SocketNotification["SKI_HISTORY_ERROR"] = "SKI_HISTORY_ERROR";
+        SocketNotification["SKISTAR_WEBCAMS_REQUEST"] = "SKISTAR_WEBCAMS_REQUEST";
+        SocketNotification["SKISTAR_WEBCAMS_RESPONSE"] = "SKISTAR_WEBCAMS_RESPONSE";
     })(SocketNotification || (SocketNotification = {}));
-
-    const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-    function isRecord$1(value) {
-        return typeof value === 'object' && value !== null && !Array.isArray(value);
-    }
-    function isNumber(value) {
-        return typeof value === 'number' && Number.isFinite(value);
-    }
-    function isString(value) {
-        return typeof value === 'string';
-    }
-    /** `YYYY-MM-DD` that is also a real calendar date (rejects `2026-02-31`). */
-    function isIsoDate(value) {
-        if (!isString(value) || !ISO_DATE.test(value))
-            return false;
-        const date = new Date(`${value}T00:00:00Z`);
-        return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-    }
-    /** The backend sends explicit `null` for absent values, but the spec leaves them out of `required`. */
-    function isOptional(value, isValid) {
-        return value === undefined || value === null || isValid(value);
-    }
-    function isArrayOf(value, isValid) {
-        return Array.isArray(value) && value.every(isValid);
-    }
 
     function isGuestPeriodStats(value) {
         return (isRecord$1(value) &&
@@ -357,6 +400,13 @@
     }
     /** Type guard for {@link SkiHistoryError}. */
     const isSkiHistoryError = isLiveStatsError;
+    /** Type guard for {@link SkistarWebcamsResponse}. */
+    function isSkistarWebcamsResponse(payload) {
+        return (isRecord(payload) &&
+            typeof payload.identifier === 'string' &&
+            Array.isArray(payload.skistarWebcams) &&
+            payload.skistarWebcams.every(isSkistarWebcamImage));
+    }
 
     function kindOf(kind) {
         return kind === 'stat' || kind === 'guest' ? kind : 'text';
@@ -431,16 +481,138 @@
         return length > 0 ? Math.max(0, Math.min(index, length - 1)) : 0;
     }
 
-    /** First month of the winter season (November). */
-    const seasonStartMonth = 11;
-    /** Last month of the winter season (May). */
-    const seasonEndMonth = 5;
+    /**
+     * Date formatting of the module, in Norwegian, in one place so every display type formats a date the same way. All
+     * functions take dates as `yyyy-MM-dd` text and never convert time zones, except where a `Date` or a timestamp is passed:
+     * those are read in the local time zone of the mirror.
+     */
+    const monthNames = [
+        'jan.',
+        'feb.',
+        'mars',
+        'apr.',
+        'mai',
+        'juni',
+        'juli',
+        'aug.',
+        'sep.',
+        'okt.',
+        'nov.',
+        'des.',
+    ];
+    /** Parses `YYYY-MM-DD` without time zone conversion. `undefined` when the text is not such a date. */
+    function parseDayAndMonth(date) {
+        const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(date);
+        if (!match)
+            return undefined;
+        const month = Number(match[1]);
+        const day = Number(match[2]);
+        const isValid = month >= 1 && month <= 12 && day >= 1 && day <= 31;
+        return isValid ? { day, month } : undefined;
+    }
+    /** Month abbreviation in Norwegian, e.g. `okt.` for month 10. */
+    function monthName(month) {
+        return monthNames[month - 1];
+    }
+    /** One day, e.g. `6. okt.`. */
+    function formatSingleDay({ day, month }) {
+        return `${day}. ${monthName(month)}`;
+    }
+    /** Days within one month, e.g. `6.–9. okt.`. Both dates must be in the same month. */
+    function formatDaysInSameMonth(start, end) {
+        return `${start.day}.–${end.day}. ${monthName(end.month)}`;
+    }
+    /** Days across two months, e.g. `30. sep.–2. okt.`. */
+    function formatDaysAcrossMonths(start, end) {
+        return `${formatSingleDay(start)}–${formatSingleDay(end)}`;
+    }
+    /**
+     * Short Norwegian date range from two `YYYY-MM-DD` strings, without the year and without time zone conversion:
+     * - same day: `6. okt.`
+     * - same month: `6.–9. okt.`
+     * - different months: `30. sep.–2. okt.`
+     *
+     * Falls back to the raw strings (`start–end`) when a date is not valid, so the template never shows nothing.
+     */
+    function formatDateRange(startDate, endDate) {
+        const start = parseDayAndMonth(startDate);
+        const end = parseDayAndMonth(endDate);
+        if (!start || !end)
+            return `${startDate}–${endDate}`;
+        const isSameMonth = start.month === end.month;
+        const isSameDay = isSameMonth && start.day === end.day;
+        if (isSameDay)
+            return formatSingleDay(start);
+        if (isSameMonth)
+            return formatDaysInSameMonth(start, end);
+        return formatDaysAcrossMonths(start, end);
+    }
+    /** `2019-12-22` as `des. 2019`. `null` when the text is not a date. */
+    function formatMonthYear(date) {
+        const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date);
+        const month = match ? monthNames[Number(match[2]) - 1] : undefined;
+        return match && month ? `${month} ${match[1]}` : null;
+    }
+    /** `2025-10-05` as `5. okt. 2025`. `null` when the text is not a date. */
+    function formatFullDate(date) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+        const month = match ? monthNames[Number(match[2]) - 1] : undefined;
+        return match && month ? `${Number(match[3])}. ${month} ${match[1]}` : null;
+    }
+    const weekdayNames = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+    /** `2026-12-06` as `søndag 6. des.`. `null` when the text is not a date. */
+    function formatWeekdayDate(date) {
+        const day = parseDayAndMonth(date);
+        if (!day)
+            return null;
+        const [year] = date.split('-').map(Number);
+        const weekday = weekdayNames[new Date(Date.UTC(year, day.month - 1, day.day)).getUTCDay()];
+        return `${weekday} ${formatSingleDay(day)}`;
+    }
+    const millisecondsPerDay = 86_400_000;
+    /** Whole calendar days from `date` (`yyyy-MM-dd`) to `today`, in the local time zone, never negative. */
+    function daysUntilToday(date, today) {
+        const [year, month, day] = date.split('-').map(Number);
+        const from = Date.UTC(year, month - 1, day);
+        const to = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+        return Math.max(0, Math.round((to - from) / millisecondsPerDay));
+    }
+    /**
+     * A day relative to today: `i dag`, `i går`, and from the day before yesterday on the weekday and date, like
+     * `søndag 6. des.`. Falls back to the raw text when the date is not valid.
+     */
+    function formatRelativeDay(date, today) {
+        const formatted = formatWeekdayDate(date);
+        if (formatted === null)
+            return date;
+        const daysAgo = daysUntilToday(date, today);
+        if (daysAgo === 0)
+            return 'i dag';
+        if (daysAgo === 1)
+            return 'i går';
+        return formatted;
+    }
     /** The date in the local time zone of the mirror as `yyyy-MM-dd`. */
-    function isoDate(date) {
+    function toIsoDate(date) {
         const month = String(date.getMonth() + 1).padStart(2, '0');
         const day = String(date.getDate()).padStart(2, '0');
         return `${date.getFullYear()}-${month}-${day}`;
     }
+    /**
+     * The clock time of a Unix timestamp in milliseconds, as `kl. 12:28`. When it is not from today, the day comes first
+     * as in {@link formatRelativeDay}: `i går kl. 09:10` or `søndag 6. des. kl. 09:10`.
+     */
+    function formatClockTime(timestamp, today) {
+        const date = new Date(timestamp);
+        const time = `kl. ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        const day = toIsoDate(date);
+        return day === toIsoDate(today) ? time : `${formatRelativeDay(day, today)} ${time}`;
+    }
+
+    /** First month of the winter season (November). */
+    const seasonStartMonth = 11;
+    /** Last month of the winter season (May). */
+    const seasonEndMonth = 5;
     /** True from 1 November to 31 May. The ski stats are not shown or fetched in the summer season. */
     function isSkiSeason(today) {
         const month = today.getMonth() + 1;
@@ -455,7 +627,7 @@
             return null;
         const startYear = today.getMonth() + 1 >= seasonStartMonth ? today.getFullYear() : today.getFullYear() - 1;
         const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-        return { from: `${startYear}-${String(seasonStartMonth).padStart(2, '0')}-01`, to: isoDate(tomorrow) };
+        return { from: `${startYear}-${String(seasonStartMonth).padStart(2, '0')}-01`, to: toIsoDate(tomorrow) };
     }
     /** The window of one whole winter season, 1 November up to 1 June (exclusive): well within the 366 days the backend allows. */
     function seasonWindow(startYear) {
@@ -622,6 +794,7 @@
         skiRides: null,
         updated: null,
         totals: null,
+        skistarWebcams: null,
         animationSpeed,
     });
     /**
@@ -652,8 +825,12 @@
         };
     }
     /** Builds the template data from the config, the latest stats and the rotation indices. */
-    function buildViewModel({ config, liveStats, guestFactIndex, cabinFactIndex, skiRideStats, skiRideAvatars = {}, seasonBrowse, fetchedAt, today = new Date(), }) {
+    function buildViewModel({ config, liveStats, guestFactIndex, cabinFactIndex, skiRideStats, skiRideAvatars = {}, seasonBrowse, fetchedAt, today = new Date(), skistarWebcamCard, }) {
         const { animationSpeed, display } = config;
+        // The SkiStar webcams come from SkiStar, not from the backend.
+        if (display === 'skistar-webcams') {
+            return { ...emptyViewModel('skistar-webcams', display, animationSpeed), skistarWebcams: skistarWebcamCard ?? null };
+        }
         const apiBaseUrl = normaliseApiBaseUrl(config.apiBaseUrl);
         if (apiBaseUrl === undefined)
             return emptyViewModel('config-error', display, animationSpeed);
@@ -696,6 +873,7 @@
                 : null,
             skiRides: null,
             updated: null,
+            skistarWebcams: null,
             totals: {
                 visits: liveStats.allTimeVisits,
                 nights: liveStats.allTimeNights,
@@ -703,117 +881,6 @@
             },
             animationSpeed,
         };
-    }
-
-    /**
-     * Date formatting of the module, in Norwegian, in one place so every display type formats a date the same way. All
-     * functions take dates as `yyyy-MM-dd` text and never convert time zones, except where a `Date` for today is passed.
-     */
-    const monthNames = [
-        'jan.',
-        'feb.',
-        'mars',
-        'apr.',
-        'mai',
-        'juni',
-        'juli',
-        'aug.',
-        'sep.',
-        'okt.',
-        'nov.',
-        'des.',
-    ];
-    /** Parses `YYYY-MM-DD` without time zone conversion. `undefined` when the text is not such a date. */
-    function parseDayAndMonth(date) {
-        const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(date);
-        if (!match)
-            return undefined;
-        const month = Number(match[1]);
-        const day = Number(match[2]);
-        const isValid = month >= 1 && month <= 12 && day >= 1 && day <= 31;
-        return isValid ? { day, month } : undefined;
-    }
-    /** Month abbreviation in Norwegian, e.g. `okt.` for month 10. */
-    function monthName(month) {
-        return monthNames[month - 1];
-    }
-    /** One day, e.g. `6. okt.`. */
-    function formatSingleDay({ day, month }) {
-        return `${day}. ${monthName(month)}`;
-    }
-    /** Days within one month, e.g. `6.–9. okt.`. Both dates must be in the same month. */
-    function formatDaysInSameMonth(start, end) {
-        return `${start.day}.–${end.day}. ${monthName(end.month)}`;
-    }
-    /** Days across two months, e.g. `30. sep.–2. okt.`. */
-    function formatDaysAcrossMonths(start, end) {
-        return `${formatSingleDay(start)}–${formatSingleDay(end)}`;
-    }
-    /**
-     * Short Norwegian date range from two `YYYY-MM-DD` strings, without the year and without time zone conversion:
-     * - same day: `6. okt.`
-     * - same month: `6.–9. okt.`
-     * - different months: `30. sep.–2. okt.`
-     *
-     * Falls back to the raw strings (`start–end`) when a date is not valid, so the template never shows nothing.
-     */
-    function formatDateRange(startDate, endDate) {
-        const start = parseDayAndMonth(startDate);
-        const end = parseDayAndMonth(endDate);
-        if (!start || !end)
-            return `${startDate}–${endDate}`;
-        const isSameMonth = start.month === end.month;
-        const isSameDay = isSameMonth && start.day === end.day;
-        if (isSameDay)
-            return formatSingleDay(start);
-        if (isSameMonth)
-            return formatDaysInSameMonth(start, end);
-        return formatDaysAcrossMonths(start, end);
-    }
-    /** `2019-12-22` as `des. 2019`. `null` when the text is not a date. */
-    function formatMonthYear(date) {
-        const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date);
-        const month = match ? monthNames[Number(match[2]) - 1] : undefined;
-        return match && month ? `${month} ${match[1]}` : null;
-    }
-    /** `2025-10-05` as `5. okt. 2025`. `null` when the text is not a date. */
-    function formatFullDate(date) {
-        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-        const month = match ? monthNames[Number(match[2]) - 1] : undefined;
-        return match && month ? `${Number(match[3])}. ${month} ${match[1]}` : null;
-    }
-    const weekdayNames = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
-    /** `2026-12-06` as `søndag 6. des.`. `null` when the text is not a date. */
-    function formatWeekdayDate(date) {
-        const day = parseDayAndMonth(date);
-        if (!day)
-            return null;
-        const [year] = date.split('-').map(Number);
-        const weekday = weekdayNames[new Date(Date.UTC(year, day.month - 1, day.day)).getUTCDay()];
-        return `${weekday} ${formatSingleDay(day)}`;
-    }
-    const millisecondsPerDay = 86_400_000;
-    /** Whole calendar days from `date` (`yyyy-MM-dd`) to `today`, in the local time zone, never negative. */
-    function daysUntilToday(date, today) {
-        const [year, month, day] = date.split('-').map(Number);
-        const from = Date.UTC(year, month - 1, day);
-        const to = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-        return Math.max(0, Math.round((to - from) / millisecondsPerDay));
-    }
-    /**
-     * A day relative to today: `i dag`, `i går`, and from the day before yesterday on the weekday and date, like
-     * `søndag 6. des.`. Falls back to the raw text when the date is not valid.
-     */
-    function formatRelativeDay(date, today) {
-        const formatted = formatWeekdayDate(date);
-        if (formatted === null)
-            return date;
-        const daysAgo = daysUntilToday(date, today);
-        if (daysAgo === 0)
-            return 'i dag';
-        if (daysAgo === 1)
-            return 'i går';
-        return formatted;
     }
 
     /** Adds the formatted date range to the stay. `null` stays `null`. */
@@ -1193,6 +1260,297 @@
         };
     }
 
+    /** How soon an image that is still missing is asked for again, in milliseconds. */
+    const retryDelay = 30_000;
+    /** After this many retries only the normal refresh remains: five minutes, long enough for a slow boot. */
+    const maximumRetries = 10;
+    /** Downloads and decodes an image in the background. */
+    async function preloadImage(url) {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+    }
+    /**
+     * State and behaviour of a `skistar-webcams` instance. Images are changed directly in the DOM, never with `updateDom`, so
+     * nothing flickers or moves. An image is only shown once it has been downloaded, so the previous one stays until then,
+     * and also when the download fails. The browser caches SkiStar images, so an unchanged image id costs nothing.
+     */
+    class SkistarWebcamController {
+        options;
+        latest = new Map();
+        /** Image id of each webcam that is downloaded, by width. */
+        loaded = {
+            [previewImageWidth]: new Map(),
+            [fullImageWidth]: new Map(),
+        };
+        pending = new Set();
+        /** When the preview shown for each webcam was last confirmed to be the latest image. */
+        confirmed = new Map();
+        activeIndex = 0;
+        /** Until the first rotation the card shows the first webcam in the list, whichever image arrives first. */
+        hasRotated = false;
+        retries = 0;
+        retryTimer;
+        rotationTimer;
+        refreshTimer;
+        viewTimer;
+        overlay;
+        isViewOpen = false;
+        renderCount = 0;
+        enlargedId;
+        keyHandler;
+        constructor(options) {
+            this.options = options;
+        }
+        /** Fetches at once and starts refreshing and rotating. Safe to call again. */
+        start() {
+            this.stop();
+            this.options.request();
+            this.refreshTimer = setInterval(() => this.options.request(), this.options.refreshInterval);
+            this.startRotation();
+            this.retries = 0;
+            this.scheduleRetry();
+        }
+        stop() {
+            this.close();
+            clearInterval(this.refreshTimer);
+            clearInterval(this.rotationTimer);
+            clearTimeout(this.retryTimer);
+        }
+        receive(images) {
+            for (const { id, imageId, fetchedAt } of images) {
+                if (imageId === null || fetchedAt === null)
+                    continue;
+                this.latest.set(id, { imageId, fetchedAt });
+                if (this.loaded[previewImageWidth].get(id) === imageId)
+                    this.confirmed.set(id, fetchedAt);
+                this.preload(id, previewImageWidth);
+                if (this.isViewOpen)
+                    this.preload(id, fullImageWidth);
+            }
+            this.sync();
+        }
+        card() {
+            const active = this.options.skistarWebcams[this.activeIndex];
+            return {
+                cameras: this.options.skistarWebcams.map((webcam) => ({
+                    ...webcam,
+                    src: this.source(webcam.id, previewImageWidth),
+                })),
+                activeId: active.id,
+                activeName: active.name,
+                hasImage: this.loaded[previewImageWidth].has(active.id),
+            };
+        }
+        /** Shows the next webcam that has an image. */
+        rotate() {
+            const { length } = this.options.skistarWebcams;
+            for (let step = 1; step < length; step++) {
+                const index = (this.activeIndex + step) % length;
+                if (this.loaded[previewImageWidth].has(this.options.skistarWebcams[index].id)) {
+                    this.activeIndex = index;
+                    this.hasRotated = true;
+                    this.sync();
+                    return;
+                }
+            }
+        }
+        /** Opens the fullscreen view with the webcam of the card featured, and pauses the rotation. */
+        open() {
+            if (this.isViewOpen)
+                return;
+            this.isViewOpen = true;
+            // The featured webcam must not change under the user.
+            this.hasRotated = true;
+            clearInterval(this.rotationTimer);
+            const skistarWebcams = [...this.options.skistarWebcams];
+            const [featured] = skistarWebcams.splice(this.activeIndex, 1);
+            const cameras = [featured, ...skistarWebcams].map((webcam) => {
+                // The preview stands in until the large image is there.
+                this.preload(webcam.id, fullImageWidth);
+                return { ...webcam, src: this.viewSource(webcam.id) };
+            });
+            this.keyHandler = (event) => {
+                if (event.key !== 'Escape')
+                    return;
+                if (this.enlargedId === undefined)
+                    this.close();
+                else
+                    this.shrink();
+            };
+            document.addEventListener('keydown', this.keyHandler);
+            this.restartViewTimeout();
+            const renderId = ++this.renderCount;
+            this.options.renderTemplate({ cameras, fetchedAt: this.fetchedAt() }, (html) => {
+                // The view may have been closed while the template was loading.
+                if (renderId !== this.renderCount)
+                    return;
+                const overlay = createGuestOverlay(html, {
+                    onClose: () => this.close(),
+                    onActivity: () => this.restartViewTimeout(),
+                    onRetry: () => { },
+                });
+                overlay.addEventListener('click', (event) => {
+                    const target = event.target instanceof Element ? event.target : null;
+                    const camera = target?.closest('[data-cabin-skistar-webcam-enlarge]');
+                    if (camera)
+                        this.enlarge(Number(camera.dataset.cabinSkistarWebcamEnlarge));
+                    else if (target?.closest('[data-cabin-skistar-webcam-single]'))
+                        this.shrink();
+                });
+                document.body.append(overlay);
+                this.overlay = overlay;
+                this.sync();
+                overlay.querySelector('.cabin-overlay-close')?.focus();
+            });
+        }
+        /** Closes the fullscreen view and resumes the rotation. */
+        close() {
+            if (!this.isViewOpen)
+                return;
+            this.isViewOpen = false;
+            this.renderCount++;
+            this.enlargedId = undefined;
+            clearTimeout(this.viewTimer);
+            if (this.keyHandler)
+                document.removeEventListener('keydown', this.keyHandler);
+            this.overlay?.remove();
+            this.overlay = undefined;
+            this.startRotation();
+        }
+        enlarge(id) {
+            const single = this.overlay?.querySelector('[data-cabin-skistar-webcam-single]');
+            const webcam = this.options.skistarWebcams.find((candidate) => candidate.id === id);
+            const image = single?.querySelector('img');
+            if (!single || !webcam || !image)
+                return;
+            this.enlargedId = id;
+            image.removeAttribute('src');
+            image.alt = webcam.name;
+            single.querySelector('[data-cabin-skistar-webcam-single-name]').textContent = webcam.name;
+            single.hidden = false;
+            this.sync();
+        }
+        shrink() {
+            this.enlargedId = undefined;
+            const single = this.overlay?.querySelector('[data-cabin-skistar-webcam-single]');
+            if (single)
+                single.hidden = true;
+        }
+        startRotation() {
+            clearInterval(this.rotationTimer);
+            this.rotationTimer = setInterval(() => this.rotate(), this.options.rotationInterval);
+        }
+        restartViewTimeout() {
+            clearTimeout(this.viewTimer);
+            this.viewTimer = setTimeout(() => this.close(), this.options.viewTimeout);
+        }
+        source(id, width) {
+            const imageId = this.loaded[width].get(id);
+            return imageId === undefined ? null : skistarWebcamImageUrl(this.options.baseUrl, imageId, width);
+        }
+        /**
+         * The image of the fullscreen view. Large images are only downloaded while the view is open, so one from earlier is
+         * only used when it is still the latest, or the same as the preview. Otherwise the preview is newer.
+         */
+        viewSource(id) {
+            const large = this.loaded[fullImageWidth].get(id);
+            const isCurrent = large !== undefined &&
+                (large === this.latest.get(id)?.imageId || large === this.loaded[previewImageWidth].get(id));
+            return isCurrent ? this.source(id, fullImageWidth) : this.source(id, previewImageWidth);
+        }
+        /**
+         * The clock time of the oldest image on screen, so a webcam that has stopped updating is not passed off as fresh.
+         * `null` before the first image.
+         */
+        fetchedAt() {
+            const times = [...this.confirmed.values()];
+            return times.length ? formatClockTime(Math.min(...times), new Date()) : null;
+        }
+        /** Asks again soon while a webcam has no image, e.g. when the network is not up yet after a boot. */
+        scheduleRetry() {
+            this.retryTimer = setTimeout(() => {
+                const isMissing = this.options.skistarWebcams.some((webcam) => !this.loaded[previewImageWidth].has(webcam.id));
+                if (!isMissing || this.retries >= maximumRetries)
+                    return;
+                this.retries++;
+                this.options.request();
+                this.scheduleRetry();
+            }, retryDelay);
+        }
+        preload(id, width) {
+            const imageId = this.latest.get(id)?.imageId;
+            const key = `${id} ${width}`;
+            if (imageId === undefined || this.loaded[width].get(id) === imageId || this.pending.has(key))
+                return;
+            this.pending.add(key);
+            const url = skistarWebcamImageUrl(this.options.baseUrl, imageId, width);
+            void this.options
+                .loadImage(url)
+                .then(() => {
+                this.loaded[width].set(id, imageId);
+                const latest = this.latest.get(id);
+                if (width === previewImageWidth && latest?.imageId === imageId)
+                    this.confirmed.set(id, latest.fetchedAt);
+                this.sync();
+            })
+                // The previous image stays; the next refresh tries again.
+                .catch(() => this.options.onImageError(`Could not load webcam image ${url}`))
+                .finally(() => this.pending.delete(key));
+        }
+        /** Brings the card and the open view up to date, touching only what changed. */
+        sync() {
+            const { skistarWebcams } = this.options;
+            if (!this.hasRotated || !this.loaded[previewImageWidth].has(skistarWebcams[this.activeIndex].id)) {
+                const first = skistarWebcams.findIndex((webcam) => this.loaded[previewImageWidth].has(webcam.id));
+                if (first >= 0)
+                    this.activeIndex = first;
+            }
+            const card = this.card();
+            const root = this.options.root();
+            for (const camera of card.cameras) {
+                const slide = root?.querySelector(`[data-cabin-skistar-webcam-slide="${camera.id}"]`);
+                if (!slide)
+                    continue;
+                setSource(slide, camera.src);
+                slide.classList.toggle('cabin-skistar-webcam-slide-active', camera.id === card.activeId);
+            }
+            const name = root?.querySelector('[data-cabin-skistar-webcam-name]');
+            if (name)
+                name.textContent = card.activeName;
+            const status = root?.querySelector('[data-cabin-skistar-webcam-status]');
+            if (status)
+                status.hidden = card.hasImage;
+            if (!this.overlay)
+                return;
+            for (const { id } of skistarWebcams) {
+                const tile = this.overlay.querySelector(`[data-cabin-skistar-webcam-enlarge="${id}"]`);
+                const image = tile?.querySelector('img');
+                const src = this.viewSource(id);
+                if (image)
+                    setSource(image, src);
+                const missing = tile?.querySelector('[data-cabin-skistar-webcam-status]');
+                if (missing)
+                    missing.hidden = src !== null;
+                if (id === this.enlargedId) {
+                    const single = this.overlay.querySelector('[data-cabin-skistar-webcam-single] img');
+                    if (single)
+                        setSource(single, src);
+                }
+            }
+            const time = this.fetchedAt();
+            const fetched = this.overlay.querySelector('[data-cabin-skistar-webcam-fetched]');
+            if (fetched && time)
+                fetched.querySelector('time').textContent = time;
+            if (fetched)
+                fetched.hidden = time === null;
+        }
+    }
+    function setSource(image, src) {
+        if (src !== null && image.getAttribute('src') !== src)
+            image.setAttribute('src', src);
+    }
+
     /**
      * How often a ski rides instance checks whether the age of its data ("for 4 minutter siden") has changed, in
      * milliseconds. The age is not counted from the start of the module but from the last fetch, so the check is frequent
@@ -1208,24 +1566,67 @@
             Log__namespace.debug(`${this.name} is starting`);
             this.state = { guestFactIndex: 0, cabinFactIndex: 0 };
             const config = resolveConfig(this.config);
-            if (!hasApiBaseUrl(config)) {
+            if (config.display !== 'skistar-webcams' && !hasApiBaseUrl(config)) {
                 Log__namespace.error(`${this.name} has no valid apiBaseUrl; set it to e.g. http://backend.example:8080`);
             }
             for (const option of Object.keys(config)) {
-                if (option !== 'apiBaseUrl' && option !== 'apiToken' && config[option] !== this.config[option]) {
-                    Log__namespace.error(`${this.name} has an invalid ${option}; using ${config[option]}`);
+                // Compared as JSON: the list of SkiStar webcams is an array.
+                const isChanged = JSON.stringify(config[option]) !== JSON.stringify(this.config[option]);
+                if (option !== 'apiBaseUrl' && option !== 'apiToken' && isChanged) {
+                    // A list is not worth printing: it is the default list.
+                    const used = Array.isArray(config[option]) ? 'the default' : config[option];
+                    Log__namespace.error(`${this.name} has an invalid ${option}; using ${used}`);
                 }
             }
-            this.loadData();
-            this.startPolling();
-            this.startRotation();
+            if (config.display === 'skistar-webcams') {
+                this.startSkistarWebcams();
+            }
+            else {
+                this.loadData();
+                this.startPolling();
+                this.startRotation();
+            }
             this.updateDom();
+        },
+        startSkistarWebcams() {
+            const config = resolveConfig(this.config);
+            this.skistarWebcams ??= new SkistarWebcamController({
+                skistarWebcams: config.skistarWebcams,
+                baseUrl: config.skistarWebcamBaseUrl,
+                rotationInterval: config.skistarWebcamInterval,
+                refreshInterval: config.skistarWebcamRefreshInterval,
+                viewTimeout: config.guestViewTimeout,
+                request: () => {
+                    const request = { identifier: this.identifier, config: this.config };
+                    this.sendSocketNotification(SocketNotification.SKISTAR_WEBCAMS_REQUEST, request);
+                },
+                root: () => document.getElementById(this.identifier),
+                renderTemplate: (model, callback) => {
+                    this.nunjucksEnvironment().render('templates/skistar-webcams.njk', model, (error, html) => {
+                        if (error || html === null) {
+                            Log__namespace.error(`${this.name} could not render the SkiStar webcam view: ${error?.message ?? 'no output'}`);
+                            return;
+                        }
+                        callback(html);
+                    });
+                },
+                loadImage: preloadImage,
+                onImageError: (message) => Log__namespace.error(`${this.name}: ${message}`),
+            });
+            this.skistarWebcams.start();
         },
         notificationReceived(notification) {
             // The avatars are re-created on every render, so one delegated listener on the document serves them all.
             if (notification === 'DOM_OBJECTS_CREATED' && !this.documentClickHandler) {
                 this.documentClickHandler = (event) => {
                     const target = event.target instanceof Element ? event.target : null;
+                    // A `skistar-webcams` instance has nothing else to tap.
+                    if (this.skistarWebcams) {
+                        const opener = target?.closest('[data-cabin-skistar-webcam-open]');
+                        if (opener?.closest('.module')?.id === this.identifier)
+                            this.skistarWebcams.open();
+                        return;
+                    }
                     const avatar = target?.closest('[data-cabin-guest-id]') ?? null;
                     // Several instances share the page: only react to the avatars and buttons of this one.
                     if (avatar?.closest('.module')?.id === this.identifier) {
@@ -1264,6 +1665,7 @@
                 },
                 fetchedAt: this.state?.fetchedAt,
                 today,
+                skistarWebcamCard: this.skistarWebcams?.card(),
             });
             // Remember the age that is shown, so the age timer renders again only when the text would change.
             if (this.state)
@@ -1396,6 +1798,14 @@
                 }
                 this.finishSkiHistory(payload.identifier);
             }
+            else if (notificationIdentifier === SocketNotification.SKISTAR_WEBCAMS_RESPONSE) {
+                if (!isSkistarWebcamsResponse(payload)) {
+                    Log__namespace.error(`${this.name} received an invalid skistarWebcams response`);
+                    return;
+                }
+                if (payload.identifier === this.identifier)
+                    this.skistarWebcams?.receive(payload.skistarWebcams);
+            }
             else {
                 Log__namespace.error(`${this.name} received unknown socket notification: '${notificationIdentifier}'`);
             }
@@ -1406,12 +1816,20 @@
                 this.isPollingSuspended = true;
                 this.stopPolling();
                 this.stopRotation();
+                this.skistarWebcams?.stop();
+            }
+            else {
+                this.skistarWebcams?.close();
             }
         },
         resume() {
             // Repeated show calls must not create extra timers or requests.
             if (this.config.pauseWhenHidden && this.isPollingSuspended) {
                 this.isPollingSuspended = false;
+                if (this.skistarWebcams) {
+                    this.skistarWebcams.start();
+                    return;
+                }
                 this.loadData();
                 this.startPolling();
                 this.startRotation();

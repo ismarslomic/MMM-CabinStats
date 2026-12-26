@@ -6,6 +6,8 @@ import {
   formatMonthYear,
   formatRelativeDay,
   formatWeekdayDate,
+  formatClockTime,
+  toIsoDate,
 } from '../../src/frontend/date'
 
 describe('formatDateRange', () => {
@@ -95,5 +97,21 @@ describe('formatRelativeDay', () => {
     ['nonsense', '2026-12-15T12:00:00', 'nonsense'],
   ])('%s at %s gives %s', (date, today, expected) => {
     expect(formatRelativeDay(date, new Date(today))).toBe(expected)
+  })
+})
+
+describe('formatClockTime', () => {
+  const today = new Date(2026, 11, 26, 12, 0)
+
+  test.each([
+    [new Date(2026, 11, 26, 9, 5), 'kl. 09:05'],
+    [new Date(2026, 11, 25, 23, 59), 'i går kl. 23:59'],
+    [new Date(2026, 11, 6, 9, 10), 'søndag 6. des. kl. 09:10'],
+  ])('formats %s as %s', (date, expected) => {
+    expect(formatClockTime(date.getTime(), today)).toBe(expected)
+  })
+
+  test('toIsoDate takes the local date', () => {
+    expect(toIsoDate(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05')
   })
 })

@@ -99,5 +99,12 @@
   "SKI_VIEW_COLUMN_DAYS": "Skidager",
   "SKI_VIEW_TILE_DAYS": "Skidager",
   "SKI_VIEW_TILE_AVERAGE": "Snitt per dag",
-  "SKI_VIEW_TILE_BEST": "Beste dag"
+  "SKI_VIEW_TILE_BEST": "Beste dag",
+  "SKISTAR_WEBCAM_HEADING": "SkiStar-webkameraer",
+  "SKISTAR_WEBCAM_SHOW_ALL": "Vis alle {count}",
+  "SKISTAR_WEBCAM_OPEN": "Vis alle SkiStar-webkameraer",
+  "SKISTAR_WEBCAM_ENLARGE": "Forstørr {name}",
+  "SKISTAR_WEBCAM_FETCHED": "Hemsedal · Hentet",
+  "SKISTAR_WEBCAM_LOADING": "Henter bilde …",
+  "SKISTAR_WEBCAM_UNAVAILABLE": "Ikke tilgjengelig"
 }

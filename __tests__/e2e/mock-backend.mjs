@@ -11,6 +11,7 @@ import { deflateSync, crc32 } from 'node:zlib'
  *   GET  /{scenario}/api/stats/ski-rides?from&to  ski stats fixture, the same for every scenario; the season before for from=2025-…
  *   GET  /{scenario}/api/guests/{id}/avatar     generated placeholder PNG
  *   POST /{scenario}/control/down | up          switch the scenario off or on (for outage tests)
+ *   GET  /skistar-webcams/...                   SkiStar webcam page fragments and images
  *   GET  /health                                readiness probe for Playwright `webServer`
  */
 
@@ -86,6 +87,13 @@ const server = createServer((request, response) => {
 
   const [, scenario, ...rest] = pathname.split('/')
   const route = `/${rest.join('/')}`
+  if (scenario === 'skistar-webcams') {
+    // SkiStar itself: a page fragment per webcam, and the images. The image id is the webcam id.
+    if (route.startsWith('/LpvImageService/WebcamImage/')) return send(response, 200, 'image/png', avatar)
+    const webcamId = Number(new URL(request.url, 'http://mock').searchParams.get('webcamId'))
+    const src = `/LpvImageService/WebcamImage/${webcamId}/1024`
+    return send(response, 200, 'text/html', `<img class="fn-lpv-webcam__image" src="${src}" alt="">`)
+  }
   if (!fixtures.has(scenario)) return send(response, 404, 'text/plain', 'Unknown scenario')
 
   if (request.method === 'POST' && route === '/control/down') {

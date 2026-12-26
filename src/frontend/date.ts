@@ -1,6 +1,7 @@
 /**
  * Date formatting of the module, in Norwegian, in one place so every display type formats a date the same way. All
- * functions take dates as `yyyy-MM-dd` text and never convert time zones, except where a `Date` for today is passed.
+ * functions take dates as `yyyy-MM-dd` text and never convert time zones, except where a `Date` or a timestamp is passed:
+ * those are read in the local time zone of the mirror.
  */
 
 export const monthNames = [
@@ -118,4 +119,22 @@ export function formatRelativeDay(date: string, today: Date): string {
   if (daysAgo === 0) return 'i dag'
   if (daysAgo === 1) return 'i går'
   return formatted
+}
+
+/** The date in the local time zone of the mirror as `yyyy-MM-dd`. */
+export function toIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+/**
+ * The clock time of a Unix timestamp in milliseconds, as `kl. 12:28`. When it is not from today, the day comes first
+ * as in {@link formatRelativeDay}: `i går kl. 09:10` or `søndag 6. des. kl. 09:10`.
+ */
+export function formatClockTime(timestamp: number, today: Date): string {
+  const date = new Date(timestamp)
+  const time = `kl. ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  const day = toIsoDate(date)
+  return day === toIsoDate(today) ? time : `${formatRelativeDay(day, today)} ${time}`
 }

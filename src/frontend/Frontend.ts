@@ -12,6 +12,7 @@ import {
   isSkiHistoryResponse,
   isSkiRidesError,
   isSkiRidesResponse,
+  isSkistarWebcamsResponse,
   LiveStatsRequest,
   SkiHistoryRequest,
   SkiRidesRequest,
@@ -29,6 +30,7 @@ import { adjacentSeason, buildSkiGuestOverlayModel } from './skiGuestView'
 import { seasonNavigation } from './skiRides'
 import { ageSince } from './age'
 import { SkiRideStats } from '../types/SkiRideStats'
+import { preloadImage, SkistarWebcamController } from './skistarWebcams'
 
 /**
  * How often a ski rides instance checks whether the age of its data ("for 4 minutter siden") has changed, in
@@ -53,19 +55,55 @@ const frontendModule: Omit<
     this.state = { guestFactIndex: 0, cabinFactIndex: 0 }
 
     const config = resolveConfig(this.config)
-    if (!hasApiBaseUrl(config)) {
+    if (config.display !== 'skistar-webcams' && !hasApiBaseUrl(config)) {
       Log.error(`${this.name} has no valid apiBaseUrl; set it to e.g. http://backend.example:8080`)
     }
     for (const option of Object.keys(config) as (keyof typeof config)[]) {
-      if (option !== 'apiBaseUrl' && option !== 'apiToken' && config[option] !== this.config[option]) {
-        Log.error(`${this.name} has an invalid ${option}; using ${config[option]}`)
+      // Compared as JSON: the list of SkiStar webcams is an array.
+      const isChanged = JSON.stringify(config[option]) !== JSON.stringify(this.config[option])
+      if (option !== 'apiBaseUrl' && option !== 'apiToken' && isChanged) {
+        // A list is not worth printing: it is the default list.
+        const used = Array.isArray(config[option]) ? 'the default' : config[option]
+        Log.error(`${this.name} has an invalid ${option}; using ${used}`)
       }
     }
 
-    this.loadData()
-    this.startPolling()
-    this.startRotation()
+    if (config.display === 'skistar-webcams') {
+      this.startSkistarWebcams()
+    } else {
+      this.loadData()
+      this.startPolling()
+      this.startRotation()
+    }
     this.updateDom()
+  },
+
+  startSkistarWebcams(): void {
+    const config = resolveConfig(this.config)
+    this.skistarWebcams ??= new SkistarWebcamController({
+      skistarWebcams: config.skistarWebcams,
+      baseUrl: config.skistarWebcamBaseUrl,
+      rotationInterval: config.skistarWebcamInterval,
+      refreshInterval: config.skistarWebcamRefreshInterval,
+      viewTimeout: config.guestViewTimeout,
+      request: () => {
+        const request: LiveStatsRequest = { identifier: this.identifier, config: this.config }
+        this.sendSocketNotification(SocketNotification.SKISTAR_WEBCAMS_REQUEST, request)
+      },
+      root: () => document.getElementById(this.identifier),
+      renderTemplate: (model, callback) => {
+        this.nunjucksEnvironment().render('templates/skistar-webcams.njk', model, (error, html) => {
+          if (error || html === null) {
+            Log.error(`${this.name} could not render the SkiStar webcam view: ${error?.message ?? 'no output'}`)
+            return
+          }
+          callback(html)
+        })
+      },
+      loadImage: preloadImage,
+      onImageError: (message) => Log.error(`${this.name}: ${message}`),
+    })
+    this.skistarWebcams.start()
   },
 
   notificationReceived(notification: string): void {
@@ -73,6 +111,12 @@ const frontendModule: Omit<
     if (notification === 'DOM_OBJECTS_CREATED' && !this.documentClickHandler) {
       this.documentClickHandler = (event: MouseEvent) => {
         const target = event.target instanceof Element ? event.target : null
+        // A `skistar-webcams` instance has nothing else to tap.
+        if (this.skistarWebcams) {
+          const opener = target?.closest<HTMLElement>('[data-cabin-skistar-webcam-open]')
+          if (opener?.closest('.module')?.id === this.identifier) this.skistarWebcams.open()
+          return
+        }
         const avatar = target?.closest<HTMLElement>('[data-cabin-guest-id]') ?? null
         // Several instances share the page: only react to the avatars and buttons of this one.
         if (avatar?.closest('.module')?.id === this.identifier) {
@@ -113,6 +157,7 @@ const frontendModule: Omit<
       },
       fetchedAt: this.state?.fetchedAt,
       today,
+      skistarWebcamCard: this.skistarWebcams?.card(),
     })
     // Remember the age that is shown, so the age timer renders again only when the text would change.
     if (this.state) this.state.renderedAge = viewModel.updated ?? undefined
@@ -237,6 +282,12 @@ const frontendModule: Omit<
         Log.error(`${this.name} could not load ski history: ${payload.message}`)
       }
       this.finishSkiHistory(payload.identifier)
+    } else if (notificationIdentifier === SocketNotification.SKISTAR_WEBCAMS_RESPONSE) {
+      if (!isSkistarWebcamsResponse(payload)) {
+        Log.error(`${this.name} received an invalid skistarWebcams response`)
+        return
+      }
+      if (payload.identifier === this.identifier) this.skistarWebcams?.receive(payload.skistarWebcams)
     } else {
       Log.error(`${this.name} received unknown socket notification: '${notificationIdentifier}'`)
     }
@@ -248,6 +299,9 @@ const frontendModule: Omit<
       this.isPollingSuspended = true
       this.stopPolling()
       this.stopRotation()
+      this.skistarWebcams?.stop()
+    } else {
+      this.skistarWebcams?.close()
     }
   },
 
@@ -255,6 +309,10 @@ const frontendModule: Omit<
     // Repeated show calls must not create extra timers or requests.
     if (this.config.pauseWhenHidden && this.isPollingSuspended) {
       this.isPollingSuspended = false
+      if (this.skistarWebcams) {
+        this.skistarWebcams.start()
+        return
+      }
       this.loadData()
       this.startPolling()
       this.startRotation()
